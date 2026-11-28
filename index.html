@@ -96,6 +96,17 @@ body.intut .tut{display:flex}body.intut .hint{display:none}
 .tut button{min-height:36px;font-size:14px;background:#fff;color:#2a1f14;border-color:#e2d4bc}
 .tutbtn{width:100%;margin-top:8px}
 .puznote{margin:0 0 10px;font-size:14px;background:light-dark(#eef7f1,#1d2e24);border-radius:12px;padding:10px 12px}
+.flashfx{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:3}
+.bigtxt{position:absolute;left:0;right:0;top:38%;text-align:center;font-weight:900;font-size:clamp(30px,6vw,56px);color:#ffd45a;-webkit-text-stroke:2px #3a2200;text-shadow:0 4px 0 #3a2200,0 0 24px rgba(255,200,60,.8);pointer-events:none;opacity:0;z-index:4}
+.linkbtn{display:block;margin-top:8px;min-height:40px;font-size:14px}
+body:not(.indemo) .democard{display:none}
+body.indemo .play .card:not(.democard){display:none}
+body.indemo .hint{display:none}
+#demoBtns button{flex:1 1 45%;font-size:14px}
+.vol{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;font-size:13px;color:var(--muted)}
+.vol label{display:flex;align-items:center;gap:6px}
+.vol input{width:110px;accent-color:#0f5a3c}
+body:not(.fxmode) .vol label:first-child{display:none}
 .cfg{margin:4px 0 0;font-size:13px;color:var(--muted)}
 summary{cursor:pointer;font-weight:700;min-height:28px}
 details ul{margin:8px 0 0;padding-left:1.2em}
@@ -127,6 +138,8 @@ details li{margin:3px 0}
     <div class="tut" id="tut"><b id="tutStep"></b><span id="tutMsg"></span><button id="tutQuit">やめる</button></div>
     <div class="hint" id="hint">ドラッグで回す ／ 金の点に置ける</div>
     <div class="toast" id="toast"></div>
+    <div class="flashfx" id="flashfx"></div>
+    <div class="bigtxt" id="bigtxt"></div>
     <div class="end" id="end"><div><b id="endTitle"></b><p id="endText"></p><table class="stats" id="endStats"></table><div class="row" style="justify-content:center"><button id="again">もう一度</button><button id="next">次のレベル</button><button id="endMenu">メニューへ</button></div></div></div>
   </div>
   <aside class="menu" id="menu">
@@ -136,6 +149,8 @@ details li{margin:3px 0}
       <div class="opt cpuonly"><span>CPUの強さ</span><div class="seg" data-k="cpuLv"><button data-v="0">よわい</button><button data-v="1">ふつう</button><button data-v="2">つよい</button></div></div>
       <div class="opt cpuonly"><span>あなたは</span><div class="seg" data-k="side"><button data-v="1">黒・先手</button><button data-v="2">白・後手</button></div></div>
       <div class="opt"><span>レベル</span><div class="seg lvseg" data-k="level"></div></div>
+      <div class="opt"><span>演出</span><div class="seg" data-k="fx"><button data-v="0">ふつう</button><button data-v="1">カミナリ（裏モード）</button></div></div>
+      <p id="fxNote" class="puznote" style="display:none">雷の光が点滅します。光の点滅が苦手な方はご注意ください。BGMが流れます。<button id="demoBtn" class="linkbtn">演出の見本を見る</button></p>
       <div class="opt notpuz"><span>斜め</span><div class="seg" data-k="diag"><button data-v="0">なし</button><button data-v="1">あり（上級）</button></div></div>
       <p id="puzNote" class="puznote" style="display:none">あなたは黒。相手は絶対に負けない打ち方をする白です。黒が最善に打てば必ず勝てます。勝つ手順を見つけよう！</p>
       <button id="start" class="start">▶ スタート</button>
@@ -162,6 +177,16 @@ details li{margin:3px 0}
       <svg id="net" role="img" aria-label="立方体の展開図"></svg>
       <small>金の枠＝いま正面に見えている面</small>
     </section>
+    <section class="card democard">
+      <h2>カミナリモード 演出の見本</h2>
+      <div class="row" id="demoBtns">
+        <button data-fx="kado">カドカギ（雷）</button><button data-fx="double">ダブルカドカギ</button>
+        <button data-fx="fire10">10枚返し（炎）</button><button data-fx="fire20">20枚返し（大炎上）</button>
+        <button data-fx="perfect">全滅（パーフェクト）</button><button data-fx="win">勝利（花火）</button>
+        <button data-fx="edge">試作：辺をまたいで返す</button><button data-fx="ring">試作：列制覇</button>
+      </div>
+      <div class="row" style="margin-top:8px"><button id="demoBack">メニューへ戻る</button></div>
+    </section>
     <section class="card">
       <h2>操作</h2>
       <div class="row">
@@ -172,6 +197,7 @@ details li{margin:3px 0}
         <button id="snd">音 あり</button>
         <button id="toMenu">メニューへ</button>
       </div>
+      <div class="vol" id="volBox"><label>BGM <input type="range" id="vBgm" min="0" max="1" step="0.05"></label><label>効果音 <input type="range" id="vSe" min="0" max="1" step="0.05"></label></div>
     </section>
     <section class="card">
       <details>
@@ -358,7 +384,7 @@ const AX=[new THREE.Vector3(1,0,0),new THREE.Vector3(0,1,0),new THREE.Vector3(0,
 const UP=new THREE.Vector3(0,1,0), FWD=new THREE.Vector3(0,0,1);
 const FELT=0x16774c, FELT_HOVER=0x3a9a6a;
 
-let E,G,O=[],gems=[],box,cell,levelIdx=0,history=[],busy=false,lastMove=-1,cpuMode=false,cpuColor=2,inMenu=true,gameId=0,lastMark=null,puzzle=false,puzMemo=new Map(),ST=null,pendingId=-1,lastPtr='mouse',hintSet=new Set(),hintsUsed=0,puzLost=false,sound=true,hoverId=-1,diagOn=false,hoverFlips=[],koOn=false; // 返し返し禁止（不採用。trueにすると試せる）
+let E,G,O=[],gems=[],box,cell,levelIdx=0,history=[],busy=false,lastMove=-1,cpuMode=false,cpuColor=2,inMenu=true,fxOn=false,inDemo=false,gameId=0,lastMark=null,puzzle=false,puzMemo=new Map(),ST=null,pendingId=-1,lastPtr='mouse',hintSet=new Set(),hintsUsed=0,puzLost=false,sound=true,hoverId=-1,diagOn=false,hoverFlips=[],koOn=false; // 返し返し禁止（不採用。trueにすると試せる）
 const tweens=[];
 function tween(dur,fn,delay=0){ return new Promise(res=>tweens.push({t0:performance.now()+delay,dur:Math.max(1,dur),fn,res})); }
 
@@ -465,17 +491,17 @@ function updateUI(){
 }
 function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('on'); clearTimeout(toast.h); toast.h=setTimeout(()=>t.classList.remove('on'),1600); }
 // ---------- 設定（前回の設定を覚えておく） ----------
-const S={opp:'2p',cpuLv:1,side:1,level:0,diag:0};
+const S={opp:'2p',cpuLv:1,side:1,level:0,diag:0,fx:0,bgm:0.5,se:0.8};
 try{ Object.assign(S,JSON.parse(localStorage.getItem('r3d-settings')||'{}')); }catch(e){}
 function saveS(){ try{ localStorage.setItem('r3d-settings',JSON.stringify(S)); }catch(e){} }
 function applyS(){
   cpuMode=S.opp==='cpu'; cpuColor=3-(+S.side); levelIdx=Math.min(+S.level,LEVELS.length-1); diagOn=!!+S.diag;
-  puzzle=!!LEVELS[levelIdx].bonus;
+  puzzle=!!LEVELS[levelIdx].bonus; fxOn=!!+S.fx; document.body.classList.toggle('fxmode',fxOn);
   if(puzzle){ cpuMode=true; cpuColor=2; diagOn=false; } // パズル：あなたは黒、相手は最強の白、斜めなし
 }
 const isCpu=()=>cpuMode&&G.turn===cpuColor;
 function movesNow(){
-  if(inMenu||G.over||busy||isCpu()) return new Set();
+  if(inMenu||inDemo||G.over||busy||isCpu()) return new Set();
   if(tutStep>=0) return new Set(tutTarget>=0&&E.flipsFor(G,tutTarget,G.turn).length?[tutTarget]:[]);
   return new Set(E.legalMoves(G));
 }
@@ -510,15 +536,15 @@ function renderMenu(){
   document.querySelectorAll('.seg').forEach(g=>g.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(S[g.dataset.k])===b.dataset.v)));
   document.querySelectorAll('.cpuonly').forEach(e=>e.style.display=S.opp==='cpu'&&!puzzle?'':'none');
   document.querySelectorAll('.notpuz').forEach(e=>e.style.display=puzzle?'none':'');
-  $('puzNote').style.display=puzzle?'':'none';
+  $('puzNote').style.display=puzzle?'':'none'; $('fxNote').style.display=fxOn?'':'none';
   $('start').textContent=puzzle?'▶ パズルに挑戦':'▶ スタート';
   const sv=loadSave(); $('resume').style.display=sv?'':'none';
   if(sv){ const L=LEVELS[Math.min(+sv.S.level,LEVELS.length-1)]; $('resume').textContent='▶ 続きから（'+(L.bonus?'2×2パズル':L.n+'×'+L.n+(sv.S.opp==='cpu'?'・CPU'+['よわい','ふつう','つよい'][sv.S.cpuLv]:'・2人で'))+'）'; }
 }
 function cfgText(){
   const L=LEVELS[levelIdx];
-  if(puzzle) return '2×2パズル：黒で、負けない白に勝て';
-  return `${L.n}×${L.n}・斜め${diagOn?'あり':'なし'}・`+(cpuMode?`CPU${['よわい','ふつう','つよい'][S.cpuLv]}（あなたは${cpuColor===2?'黒':'白'}）`:'2人で');
+  if(puzzle) return '2×2パズル：黒で、負けない白に勝て'+(fxOn?'・カミナリ':'');
+  return `${L.n}×${L.n}・斜め${diagOn?'あり':'なし'}・`+(cpuMode?`CPU${['よわい','ふつう','つよい'][S.cpuLv]}（あなたは${cpuColor===2?'黒':'白'}）`:'2人で')+(fxOn?'・カミナリ':'');
 }
 function saveGame(){
   if(inMenu||tutStep>=0||!G||G.over) return;
@@ -533,13 +559,13 @@ function resumeGame(){
   Object.assign(S,d.S); saveS(); applyS(); endTutorial(); inMenu=false; document.body.classList.remove('inmenu');
   newGame(); G=de(d.g); history=d.hist.map(h=>({g:de(h.g),last:h.last,st:h.st})); lastMove=d.last; ST=d.st; hintsUsed=d.hints||0;
   if(puzzle) puzLost=solveVal(E,G,puzMemo)<=0;
-  sync(); turnTo(HOME); toast('前回の続きから');
+  sync(); turnTo(HOME); toast('前回の続きから'); if(fxOn) bgmStart();
   if(isCpu()) setTimeout(cpuMove,CFG.CPUの考える時間+300);
 }
-function showMenu(){ endTutorial(); inMenu=true; document.body.classList.add('inmenu'); $('end').classList.remove('on'); applyS(); renderMenu(); newGame(); }
+function showMenu(){ endTutorial(); bgmStop(); inDemo=false; document.body.classList.remove('indemo'); inMenu=true; document.body.classList.add('inmenu'); $('end').classList.remove('on'); applyS(); renderMenu(); newGame(); }
 function startPlay(){
   endTutorial(); clearSave(); saveS(); applyS(); inMenu=false; document.body.classList.remove('inmenu');
-  newGame(); turnTo(HOME); $('hint').style.opacity=1;
+  newGame(); turnTo(HOME); $('hint').style.opacity=1; if(fxOn) bgmStart();
   if(isCpu()) setTimeout(cpuMove,CFG.CPUの考える時間+300);
 }
 function newGame(){
@@ -551,18 +577,165 @@ function newGame(){
 
 // ---------- 効果音 ----------
 let ac=null;
-function sfx(type){
+let seBus=null,bgmBus=null;
+function audio(){
+  if(!ac){ ac=new (window.AudioContext||window.webkitAudioContext)(); seBus=ac.createGain(); bgmBus=ac.createGain(); seBus.connect(ac.destination); bgmBus.connect(ac.destination); }
+  if(ac.state==='suspended') ac.resume();
+  seBus.gain.value=sound?+S.se:0; bgmBus.gain.value=sound?+S.bgm*0.6:0;
+  return ac;
+}
+function noiseBuf(){ if(noiseBuf.b) return noiseBuf.b; const b=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate),d=b.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; return noiseBuf.b=b; }
+// 雑音から作る音（雷・炎・花火）
+function nz(t,dur,{type='lowpass',f0=800,f1=200,q=1,g=0.5,bus}={}){
+  const src=ac.createBufferSource(); src.buffer=noiseBuf(); const fl=ac.createBiquadFilter(); fl.type=type; fl.Q.value=q;
+  fl.frequency.setValueAtTime(f0,t); fl.frequency.exponentialRampToValueAtTime(Math.max(30,f1),t+dur);
+  const v=ac.createGain(); v.gain.setValueAtTime(0.0001,t); v.gain.exponentialRampToValueAtTime(g,t+0.01); v.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  src.connect(fl).connect(v).connect(bus||seBus); src.start(t,Math.random()); src.stop(t+dur+0.05);
+}
+function tone(t,f,dur,{type='triangle',g=0.2,bus,slide}={}){
+  const o=ac.createOscillator(),v=ac.createGain(); o.type=type; o.frequency.setValueAtTime(f,t); if(slide) o.frequency.exponentialRampToValueAtTime(slide,t+dur);
+  v.gain.setValueAtTime(g,t); v.gain.exponentialRampToValueAtTime(0.0001,t+dur); o.connect(v).connect(bus||seBus); o.start(t); o.stop(t+dur+0.02);
+}
+function sfxFx(type){
+  if(!sound) return;
+  try{ audio(); const t=ac.currentTime;
+    if(type==='thunder'){ nz(t,0.25,{type:'highpass',f0:3000,f1:1500,g:0.6}); nz(t+0.05,1.6,{f0:900,f1:60,g:0.9}); nz(t+0.4,1.2,{f0:300,f1:40,g:0.6}); }
+    if(type==='lockclank'){ tone(t,180,0.12,{type:'square',g:0.15}); tone(t+0.06,1200,0.15,{g:0.12}); }
+    if(type==='whoosh'){ nz(t,0.7,{type:'bandpass',f0:300,f1:2400,q:0.8,g:0.6}); }
+    if(type==='roar'){ nz(t,1.4,{f0:1800,f1:120,g:0.9}); nz(t,1.2,{type:'bandpass',f0:200,f1:900,g:0.5}); }
+    if(type==='fanfare'){ [523,659,784,1047,784,1047].forEach((f,i)=>tone(t+i*0.12,f,i===5?0.6:0.16,{g:0.18})); }
+    if(type==='pop'){ nz(t,0.25,{type:'highpass',f0:4000,f1:1200,g:0.35}); tone(t,90,0.2,{type:'sine',g:0.25,slide:40}); }
+    if(type==='perfect'){ [784,988,1175,1568].forEach((f,i)=>tone(t+i*0.09,f,1.2,{type:'sine',g:0.12})); }
+    if(type==='sweep'){ tone(t,400,0.6,{type:'sine',g:0.15,slide:1600}); }
+  }catch(e){}
+}
+function sfx(type,k=0){
   if(!sound) return;
   try{
-    ac=ac||new (window.AudioContext||window.webkitAudioContext)();
-    const notes={put:[[520,.07,'triangle',.25]],flip:[[880,.03,'square',.05]],lock:[[660,.12,'triangle',.22],[880,.12,'triangle',.18],[1320,.25,'triangle',.15]],pass:[[300,.15,'sine',.2]]}[type];
-    notes.forEach(([f,d,w,g],i)=>{ const o=ac.createOscillator(),v=ac.createGain(),t=ac.currentTime+i*0.07; o.type=w; o.frequency.value=f; v.gain.setValueAtTime(g,t); v.gain.exponentialRampToValueAtTime(0.001,t+d); o.connect(v).connect(ac.destination); o.start(t); o.stop(t+d+0.02); });
+    audio();
+    const notes={put:[[520,.07,'triangle',.25]],flip:[[fxOn?Math.min(2200,700+k*45):880,.03,'square',.05]],lock:[[660,.12,'triangle',.22],[880,.12,'triangle',.18],[1320,.25,'triangle',.15]],pass:[[300,.15,'sine',.2]]}[type];
+    notes.forEach(([f,d,w,g],i)=>{ const o=ac.createOscillator(),v=ac.createGain(),t=ac.currentTime+i*0.07; o.type=w; o.frequency.value=f; v.gain.setValueAtTime(g,t); v.gain.exponentialRampToValueAtTime(0.001,t+d); o.connect(v).connect(seBus); o.start(t); o.stop(t+d+0.02); });
   }catch(e){}
+}
+
+// ---------- BGM：盤面が埋まるほど楽器が増え、終盤はテンポアップ ----------
+const BGM={on:false,timer:null,next:0,step:0};
+const SCALE=[293.66,329.63,392,440,493.88,587.33,659.25,783.99]; // 民謡風の音階（レ ミ ソ ラ シ）
+const MEL=[0,-1,2,-1,3,-1,2,0, 4,-1,3,-1,2,-1,-1,-1, 3,-1,4,-1,5,-1,4,3, 2,-1,3,-1,0,-1,-1,-1, 5,-1,6,5,4,-1,3,-1, 4,-1,3,2,3,-1,-1,-1, 2,-1,3,-1,4,-1,5,-1, 3,2,0,-1,0,-1,-1,-1];
+function progress(){ if(!G) return 0; let f=0; for(const v of G.board) if(v) f++; return f/G.board.length; }
+function bgmStart(){ if(!sound&&false) return; try{ audio(); }catch(e){ return; } if(BGM.on) return; BGM.on=true; BGM.next=ac.currentTime+0.15; BGM.step=0; BGM.timer=setInterval(bgmTick,25); }
+function bgmStop(){ BGM.on=false; clearInterval(BGM.timer); }
+function bgmTick(){
+  if(!BGM.on||!ac) return; const p=progress(), late=p>0.9, st=60/(late?128:100)/4;
+  while(BGM.next<ac.currentTime+0.12){ bgmStep(BGM.step,BGM.next,p,late); BGM.next+=st; BGM.step++; }
+}
+function bgmStep(s,t,p,late){
+  const b=bgmBus, i=s%16;
+  if([0,6,8,11].includes(i)) tone(t,110,0.35,{type:'sine',g:0.5,bus:b,slide:45});           // 太鼓（ドン）
+  if(p>0.35&&(i===4||i===12)) nz(t,0.08,{type:'bandpass',f0:1800,f1:900,q:2,g:0.25,bus:b}); // カッ（ふち打ち）
+  if(p>0.2){ const n=MEL[s%MEL.length]; if(n>=0) tone(t,SCALE[n],0.22,{type:'sawtooth',g:0.05,bus:b}); } // 三味線風の旋律
+  if(p>0.55&&s%2===1) nz(t,0.03,{type:'highpass',f0:7000,f1:5000,g:0.06,bus:b});            // 細かい刻み
+  if(late&&(i===0||i===3)) tone(t,55,0.18,{type:'sine',g:0.6,bus:b,slide:40});               // 心臓の鼓動
+}
+
+// ---------- カミナリモードの演出 ----------
+const parts=[]; let sparkTex=null,flameTexture=null;
+function makeTex(stops){ const c=document.createElement('canvas'); c.width=c.height=64; const x=c.getContext('2d'); const g=x.createRadialGradient(32,32,0,32,32,32); stops.forEach(([o,col])=>g.addColorStop(o,col)); x.fillStyle=g; x.fillRect(0,0,64,64); return new THREE.CanvasTexture(c); }
+function texFlame(){ return flameTexture||(flameTexture=makeTex([[0,'rgba(255,255,220,1)'],[.3,'rgba(255,190,60,.9)'],[.65,'rgba(255,70,0,.45)'],[1,'rgba(255,0,0,0)']])); }
+function texSpark(){ return sparkTex||(sparkTex=makeTex([[0,'rgba(255,255,255,1)'],[.25,'rgba(255,255,255,.9)'],[1,'rgba(255,255,255,0)']])); }
+function spawn(pos,{tex,color=0xffffff,size=.4,vel=new THREE.Vector3(),life=600,grow=1,grav=0,front=false}){
+  if(parts.length>500) return;
+  const m=new THREE.SpriteMaterial({map:tex,color,transparent:true,depthWrite:false,depthTest:!front,blending:THREE.AdditiveBlending});
+  const sp=new THREE.Sprite(m); sp.renderOrder=10; sp.position.copy(pos); sp.scale.setScalar(size); scene.add(sp);
+  parts.push({sp,vel,life,t0:performance.now(),size,grow,grav});
+}
+function updateParts(now,dt){
+  for(let i=parts.length-1;i>=0;i--){ const q=parts[i], t=(now-q.t0)/q.life;
+    if(t>=1){ scene.remove(q.sp); q.sp.material.dispose(); parts.splice(i,1); continue; }
+    q.vel.y-=q.grav*dt; q.sp.position.addScaledVector(q.vel,dt); q.sp.scale.setScalar(q.size*(1+q.grow*t)); q.sp.material.opacity=1-t*t; }
+}
+const wpos=id=>O[id].tile.getWorldPosition(new THREE.Vector3());
+const wnorm=id=>O[id].n.clone().applyQuaternion(root.quaternion);
+function screenFlash(peak,ms,color='#fff'){ const f=$('flashfx'); f.style.background=color; f.animate([{opacity:reduce?peak*0.35:peak},{opacity:0}],{duration:ms,easing:'ease-out'}); }
+function bigText(txt){ const b=$('bigtxt'); b.textContent=txt; b.animate([{opacity:0,transform:'scale(.5)'},{opacity:1,transform:'scale(1.15)',offset:.25},{opacity:1,transform:'scale(1)',offset:.8},{opacity:0,transform:'scale(1)'}],{duration:1500,easing:'ease-out'}); }
+function bolt(target){
+  // 画面の上端から斜めに落とす（頂点が画面の上の方にあっても雷全体が見えるように）
+  const yTop=(camera.position.z-target.z)*Math.tan(THREE.MathUtils.degToRad(camera.fov/2))+0.3;
+  const side=target.x>0?-1:1;
+  const start=new THREE.Vector3(target.x+side*(2.2+Math.random()*1.2),Math.max(target.y+2.5,yTop),target.z), pts=[];
+  for(let i=0;i<=12;i++){ const q=start.clone().lerp(target,i/12); if(i>0&&i<12){ q.x+=(Math.random()-.5)*0.7; q.z+=(Math.random()-.5)*0.5; } pts.push(q); }
+  const path=new THREE.CurvePath(); for(let i=0;i<12;i++) path.add(new THREE.LineCurve3(pts[i],pts[i+1]));
+  const core=new THREE.Mesh(new THREE.TubeGeometry(path,72,0.05,5,false),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true}));
+  const glow=new THREE.Mesh(new THREE.TubeGeometry(path,72,0.22,8,false),new THREE.MeshBasicMaterial({color:0x7fbfff,transparent:true,opacity:.5,blending:THREE.AdditiveBlending,depthWrite:false}));
+  const light=new THREE.PointLight(0xcfe6ff,6,9); light.position.copy(target).add(new THREE.Vector3(0,.6,.6));
+  scene.add(core,glow,light);
+  for(let i=0;i<30;i++) spawn(target.clone(),{tex:texSpark(),color:0xbfe0ff,size:.26,vel:new THREE.Vector3((Math.random()-.5)*5,Math.random()*4,(Math.random()-.5)*5),life:650,grow:-.5,grav:9,front:true});
+  return tween(reduce?800:750,t=>{ const on=reduce?1-t:(t<.2?1:t<.27?0.15:t<.55?1:1-(t-.55)/.45); core.material.opacity=on; glow.material.opacity=.45*on; light.intensity=6*on; core.visible=glow.visible=on>0.02; })
+    .then(()=>{ scene.remove(core,glow,light); core.geometry.dispose(); glow.geometry.dispose(); });
+}
+function vertexWorld(v){ return root.localToWorld(new THREE.Vector3(...v.sign).multiplyScalar(2.05)); }
+function fxKadokagi(list){
+  sfxFx('thunder'); sfxFx('lockclank'); screenFlash(list.length>1?0.85:0.65,list.length>1?420:300);
+  list.forEach((v,i)=>setTimeout(()=>bolt(vertexWorld(v)),i*140));
+  if(list.length>=2) bigText('ダブルカドカギ！');
+}
+function fxFire(order){ // 返った順に、列に沿って炎が走る
+  sfxFx('whoosh');
+  order.forEach((k,i)=>setTimeout(()=>{ if(!O[k]) return; const p=wpos(k), n=wnorm(k);
+    for(let j=0;j<7;j++) spawn(p.clone().addScaledVector(n,.45+Math.random()*.2),{tex:texFlame(),size:.8+Math.random()*.5,vel:n.clone().multiplyScalar(.8+Math.random()*.8).add(new THREE.Vector3((Math.random()-.5)*.5,1.1,(Math.random()-.5)*.5)),life:900+Math.random()*400,grow:.6}); },i*45));
+}
+function fxBigFire(color){
+  sfxFx('roar'); screenFlash(0.5,500,'#ff8a1e'); bigText('大炎上！');
+  const ids=G.board.map((v,i)=>v===color?i:-1).filter(i=>i>=0);
+  ids.forEach((k,i)=>setTimeout(()=>{ if(!O[k]) return; const p=wpos(k), n=wnorm(k);
+    for(let j=0;j<4;j++) spawn(p.clone().addScaledVector(n,.45+Math.random()*.3),{tex:texFlame(),size:.9+Math.random()*.6,vel:n.clone().multiplyScalar(1+Math.random()).add(new THREE.Vector3(0,1.4,0)),life:1100+Math.random()*500,grow:.8}); },Math.random()*600));
+}
+function fxFireworks(n=6){
+  const cols=[0xffd45a,0xff5a5a,0x5fd3ff,0xffffff,0x9cff8a];
+  for(let b=0;b<n;b++) setTimeout(()=>{ sfxFx('pop'); const c=new THREE.Vector3((Math.random()-.5)*6,1+Math.random()*2.5,(Math.random()-.5)*2+1), col=cols[b%cols.length];
+    for(let i=0;i<46;i++){ const d=new THREE.Vector3(Math.random()-.5,Math.random()-.5,Math.random()-.5).normalize().multiplyScalar(2.5+Math.random()*1.5);
+      spawn(c.clone(),{tex:texSpark(),color:col,size:.32,vel:d,life:1300,grow:-.4,grav:2.5,front:true}); } },b*330);
+}
+function fxPerfect(){ sfxFx('perfect'); screenFlash(0.6,600,'#ffe9a8'); bigText('パーフェクト！');
+  for(let i=0;i<120;i++){ const d=new THREE.Vector3(Math.random()-.5,Math.random()-.5,Math.random()-.5).normalize();
+    spawn(d.clone().multiplyScalar(2.6),{tex:texSpark(),color:0xffd45a,size:.3,vel:d.multiplyScalar(2.5),life:1500,grow:-.3,front:true}); } }
+// 試作：辺をまたいで返す（光の波が列をぐるっと走る）
+function fxEdgeWave(ring){ sfxFx('sweep');
+  ring.forEach((k,i)=>{ const m=O[k].tile.material; tween(T(520),t=>{ const a=Math.sin(Math.PI*t); m.emissive.setRGB(0.1*a,0.55*a,0.75*a); },i*38);
+    setTimeout(()=>{ if(!O[k]) return; spawn(wpos(k).addScaledVector(wnorm(k),.2),{tex:texSpark(),color:0x5fd3ff,size:.5,life:500,grow:.5}); },i*38); }); }
+// 試作：列制覇（一周の列が全部自分の色→光の輪が立方体を巻く）
+function fxRingOwn(ring){ sfxFx('fanfare');
+  const pts=ring.map(k=>root.worldToLocal(wpos(k).addScaledVector(wnorm(k),.28)));
+  const curve=new THREE.CatmullRomCurve3(pts,true,'catmullrom',0.05);
+  const mesh=new THREE.Mesh(new THREE.TubeGeometry(curve,ring.length*8,0.07,8,true),new THREE.MeshBasicMaterial({color:0xffd45a,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false}));
+  root.add(mesh);
+  ring.forEach((k,i)=>{ const m=O[k].tile.material; tween(2200,t=>{ const a=Math.min(1,t*6)*(1-t); m.emissive.setRGB(.6*a,.45*a,.05*a); },i*20); });
+  tween(2400,t=>{ mesh.material.opacity=Math.min(1,t*5)*(1-t)*(0.75+0.25*Math.sin(t*40)); }).then(()=>{ root.remove(mesh); mesh.geometry.dispose(); });
+}
+// ---------- 演出の見本 ----------
+function startDemo(){
+  bgmStop(); endTutorial(); inMenu=false; inDemo=true; document.body.classList.remove('inmenu'); document.body.classList.add('indemo');
+  cpuMode=false; puzzle=false; levelIdx=1; diagOn=false; fxOn=true; newGame();
+  G.board=G.board.map(()=>Math.random()<.75?(Math.random()<.5?1:2):0); sync(); turnTo(HOME);
+  $('cfg').textContent='演出の見本'; bgmStart();
+}
+function demoRing(){ const id=E.cells.findIndex(c=>c.p[0]===1&&c.p[1]===1&&c.p[2]===4); return [id,...E.lines[id][0]]; }
+function playDemo(kind){
+  const ring=demoRing();
+  const vz=[...E.vertexList].sort((a,b)=>vertexWorld(b).z-vertexWorld(a).z);
+  if(kind==='kado') fxKadokagi([vz[0]]);
+  if(kind==='double') fxKadokagi([vz[0],vz[1]]);
+  if(kind==='fire10'){ fxFire(ring.slice(0,12)); bigText('12枚返し！'); }
+  if(kind==='fire20') fxBigFire(1);
+  if(kind==='perfect') fxPerfect();
+  if(kind==='win'){ fxFireworks(); sfxFx('fanfare'); }
+  if(kind==='edge') fxEdgeWave(ring);
+  if(kind==='ring'){ ring.forEach(k=>G.board[k]=1); sync(); fxRingOwn(ring); }
 }
 
 // ---------- 手を打つ ----------
 async function doMove(id){
-  if(busy||G.over||inMenu) return;
+  if(busy||G.over||inMenu||inDemo) return;
   if(tutStep>=0&&id!==tutTarget) return;
   hintSet=new Set(); pendingId=-1;
   const me=G.turn;
@@ -584,9 +757,11 @@ async function doMove(id){
     const d=T(60+dist.get(k)*CFG.連鎖の間隔), oo=O[k]; let swapped=false;
     return tween(T(CFG.ひっくり返す時間),t=>{
       oo.disc.rotation.x=t*Math.PI; oo.disc.position.y=cell*(0.07+0.45*Math.sin(t*Math.PI));
-      if(t>=0.5&&!swapped){ swapped=true; setDiscColor(k,me); sfx('flip'); flash(k); }
+      if(t>=0.5&&!swapped){ swapped=true; setDiscColor(k,me); sfx('flip',dist.get(k)); flash(k); }
     },d);
   });
+  if(fxOn&&r.flips.length>=20) fxBigFire(me);
+  else if(fxOn&&r.flips.length>=10){ fxFire([...r.flips].sort((a,b)=>dist.get(a)-dist.get(b))); bigText(r.flips.length+'枚返し！'); }
   await Promise.all([pop,...jobs]);
   if(gid!==gameId) return;
   if(r.newLocks.length) await lockFx(r.newLocks);
@@ -600,11 +775,11 @@ async function doMove(id){
 }
 function flash(id){ const m=O[id].tile.material; tween(T(420),t=>{ const k=1-t; m.emissive.setRGB(0.55*k,0.4*k,0.05*k); }); }
 async function lockFx(list){
-  sfx('lock');
+  if(fxOn) fxKadokagi(list); else sfx('lock');
   list.forEach(v=>v.ids.forEach(k=>{ O[k].ring.visible=true; }));
-  await tween(CFG.ヒットストップ,()=>{}); // ヒットストップ：一瞬止める
+  await tween(CFG.ヒットストップ*(fxOn?2:1),()=>{}); // ヒットストップ：一瞬止める（カミナリでは長め）
   const base=root.position.clone();
-  await tween(T(320),t=>{ const a=CFG.カドカギ時の揺れ*(1-t); root.position.set(base.x+(Math.random()-.5)*a,base.y+(Math.random()-.5)*a,base.z); list.forEach(v=>v.ids.forEach(k=>{ const s=1+0.35*Math.sin(t*Math.PI); O[k].ring.scale.set(s,s,s); })); });
+  await tween(T(320),t=>{ const a=CFG.カドカギ時の揺れ*(fxOn?3:1)*(1-t); root.position.set(base.x+(Math.random()-.5)*a,base.y+(Math.random()-.5)*a,base.z); list.forEach(v=>v.ids.forEach(k=>{ const s=1+0.35*Math.sin(t*Math.PI); O[k].ring.scale.set(s,s,s); })); });
   root.position.copy(base);
   toast(`${G.board[list[0].ids[0]]===1?'黒':'白'}のカドカギ！`);
 }
@@ -631,15 +806,22 @@ function statsHTML(){
   return `<thead><tr><th></th><th>${nm(1)}</th><th>${nm(2)}</th></tr></thead><tbody>`+
     row('カドカギ',lk)+row('1手で返した最大',c=>ST.max[c]+'枚')+row('返した合計',c=>ST.total[c]+'枚')+`</tbody>`;
 }
+function openEnd(win,b,w){
+  if(!fxOn){ setTimeout(()=>$('end').classList.add('on'),T(400)); return; }
+  bgmStop(); let d=500;
+  if(win&&(b===0||w===0)){ fxPerfect(); d+=1300; }
+  if(win&&!(cpuMode&&win===cpuColor)){ setTimeout(()=>{ fxFireworks(); sfxFx('fanfare'); },d-400); d+=1800; }
+  setTimeout(()=>$('end').classList.add('on'),d);
+}
 function showEnd(){
   clearSave(); $('endStats').innerHTML=statsHTML();
   const [b,w]=E.count(G);
   const win=b>w?1:w>b?2:0;
-  if(puzzle){ $('endTitle').textContent=win===1?'パズルクリア！':'残念…もう一度挑戦'; $('endText').textContent=`黒 ${b} − ${w} 白`+(win===1?`（ヒント${hintsUsed?hintsUsed+'回':'なし'}）`:''); $('next').style.display='none'; setTimeout(()=>$('end').classList.add('on'),T(400)); return; }
+  if(puzzle){ $('endTitle').textContent=win===1?'パズルクリア！':'残念…もう一度挑戦'; $('endText').textContent=`黒 ${b} − ${w} 白`+(win===1?`（ヒント${hintsUsed?hintsUsed+'回':'なし'}）`:''); $('next').style.display='none'; openEnd(win,b,w); return; }
   $('endTitle').textContent=!win?'引き分け':cpuMode?(win===cpuColor?'CPUの勝ち':'あなたの勝ち！'):(win===1?'黒の勝ち！':'白の勝ち！');
   $('endText').textContent=`黒 ${b} − ${w} 白（${ST.moves}手）`;
   const nx=LEVELS.findIndex((l,i)=>i>levelIdx&&!l.bonus); $('next').style.display=nx>0?'':'none';
-  setTimeout(()=>$('end').classList.add('on'),T(400));
+  openEnd(win,b,w);
 }
 function undo(){
   if(busy||!history.length) return;
@@ -710,9 +892,15 @@ $('hint2').onclick=()=>{
   hintSet=new Set(E.legalMoves(G).filter(k=>{ const h=snap(G); E.play(h,k); return solveVal(E,h,puzMemo)>0; }));
   hintsUsed++; sync(); toast(`水色に光る${hintSet.size}か所が、勝てる手です`);
 }; $('last').onclick=showLast; $('home').onclick=()=>turnTo(HOME);
-$('snd').onclick=()=>{ sound=!sound; $('snd').textContent='音 '+(sound?'あり':'なし'); };
+$('snd').onclick=()=>{ sound=!sound; $('snd').textContent='音 '+(sound?'あり':'なし'); if(ac) audio(); };
 $('next').onclick=()=>{ const nx=LEVELS.findIndex((l,i)=>i>levelIdx&&!l.bonus); if(nx>0){ S.level=nx; startPlay(); } };
 $('again').onclick=startPlay;
+$('demoBtn').onclick=e=>{ e.stopPropagation(); startDemo(); };
+$('demoBack').onclick=showMenu;
+$('demoBtns').addEventListener('click',e=>{ const b=e.target.closest('button'); if(b) playDemo(b.dataset.fx); });
+$('vBgm').value=S.bgm; $('vSe').value=S.se;
+$('vBgm').oninput=e=>{ S.bgm=+e.target.value; saveS(); if(ac) audio(); };
+$('vSe').oninput=e=>{ S.se=+e.target.value; saveS(); if(ac) audio(); };
 $('start').onclick=startPlay; $('resume').onclick=resumeGame;
 $('tutBtn').onclick=startTutorial; $('tutQuit').onclick=showMenu;
 $('toMenu').onclick=showMenu; $('endMenu').onclick=showMenu;
@@ -721,7 +909,9 @@ $('menu').addEventListener('click',e=>{ const b=e.target.closest('.seg button');
 // ---------- 描画ループ ----------
 const ro=new ResizeObserver(()=>{ const w=stage.clientWidth,h=stage.clientHeight; renderer.setSize(w,h,false); camera.aspect=w/h; camera.position.set(0,0,12.2/Math.min(1,camera.aspect)); camera.updateProjectionMatrix(); });
 ro.observe(stage);
+let lastNow=performance.now();
 function loop(now){
+  const dt=Math.min(0.05,(now-lastNow)/1000); lastNow=now; updateParts(now,dt);
   for(let i=tweens.length-1;i>=0;i--){ const tw=tweens[i]; if(now<tw.t0) continue; const t=Math.min(1,(now-tw.t0)/tw.dur); tw.fn(t); if(t>=1){ tweens.splice(i,1); tw.res(); } }
   if(inMenu&&!down){ root.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(UP,0.004)); }
   const pulse=0.75+0.25*Math.sin(now/260); O.forEach(o=>{ if(o.marker.visible) o.marker.material.opacity=pulse; });
