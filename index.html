@@ -25,7 +25,8 @@
 :root{color-scheme:light dark;--bg:light-dark(#efe6d6,#17120d);--ink:light-dark(#2a1f14,#f3ead9);--muted:light-dark(#6b5a45,#bfae94);--wood:light-dark(#8a5a2b,#5e3d1d);--panel:light-dark(#fffaf0,#251d15);--line:light-dark(#e2d4bc,#3a2e22);--gold:#e8b64a;--felt:#0f5a3c}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'Zen Maru Gothic',system-ui,sans-serif;overflow-x:clip}
+html{overflow-x:hidden;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'Zen Maru Gothic',system-ui,sans-serif;overflow-x:hidden;max-width:100%}
 header{max-width:1240px;margin:0 auto;padding:20px max(4vw,14px) 6px;display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px}
 h1{font-size:32px;line-height:1.05;margin:0;font-weight:900;letter-spacing:.02em}
 header p{margin:0;color:var(--muted);font-size:14px}
@@ -44,7 +45,7 @@ header p{margin:0;color:var(--muted);font-size:14px}
 .stats{margin:0 auto 14px;border-collapse:collapse;font-size:14px}
 .stats th,.stats td{padding:4px 10px;border-bottom:1px solid #e2d4bc}
 .stats td{text-align:right;font-variant-numeric:tabular-nums;font-weight:700}
-.stats th{text-align:left;font-weight:500;color:#6b5a45}
+.stats th{text-align:left;font-weight:500;color:#6b5a45;white-space:nowrap}
 .stats thead th{text-align:right;color:#2a1f14;font-weight:700}
 aside{display:grid;gap:14px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px 16px}
@@ -129,6 +130,16 @@ details li{margin:3px 0}
   .how{margin-top:10px;font-size:13px}
 }
 @media(max-width:760px) and (max-height:720px){.how{display:none}}
+/* スマホの終了画面：立方体の枠に閉じこめず、画面全体に重ねる（ボタンが切れないように） */
+@media(max-width:760px){
+  .end{position:fixed;z-index:50;padding:16px;overflow:auto}
+  .end>div{padding:20px 16px;max-width:100%}
+  .end b{font-size:26px}
+  .stats{font-size:13px}
+  .stats th,.stats td{padding:4px 7px}
+  .end .row{gap:6px}
+  .end .row button{flex:1 1 auto;padding:0 10px;font-size:14px;white-space:nowrap}
+}
 @media(prefers-reduced-motion:reduce){.toast,.pl{transition:none}}
 </style>
 </head>
