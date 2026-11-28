@@ -59,6 +59,22 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .lv button{flex:1 1 22%;padding:0 6px;font-size:14px;line-height:1.15}
 .lv button span{display:block;font-size:12px;font-weight:500}
 details{font-size:15px}
+body.inmenu .play,body:not(.inmenu) .menu{display:none}
+body.inmenu .hint{display:none}
+body.inmenu .stage{cursor:default}
+.mt{font-size:22px!important;color:var(--ink)!important;margin:2px 0 12px!important;font-weight:900!important}
+.opt{display:grid;gap:6px;margin-bottom:12px}
+.opt>span{font-size:13px;color:var(--muted);font-weight:700}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{flex:1 1 auto;padding:0 10px}
+.seg button[aria-pressed=true]{background:var(--felt);color:#fff;border-color:var(--felt)}
+.lvseg button{flex:1 1 18%;font-size:14px;line-height:1.1;padding:0 4px}
+.lvseg small{display:block;font-size:11px;font-weight:500}
+.start{width:100%;min-height:56px;font-size:20px;background:var(--gold);border-color:var(--gold);color:#2a1f14;margin-top:4px}
+.start:hover{filter:brightness(1.05)}
+.how{margin:14px 0 0;padding-left:1.3em;font-size:14px;color:var(--muted)}
+.how li{margin:3px 0}
+.cfg{margin:4px 0 0;font-size:13px;color:var(--muted)}
 summary{cursor:pointer;font-weight:700;min-height:28px}
 details ul{margin:8px 0 0;padding-left:1.2em}
 details li{margin:3px 0}
@@ -75,15 +91,32 @@ details li{margin:3px 0}
   <div class="stage" id="stage">
     <div class="hint" id="hint">ドラッグで回す ／ 金の点に置ける</div>
     <div class="toast" id="toast"></div>
-    <div class="end" id="end"><div><b id="endTitle"></b><p id="endText"></p><div class="row" style="justify-content:center"><button id="again">もう一度</button><button id="next">次のレベル</button></div></div></div>
+    <div class="end" id="end"><div><b id="endTitle"></b><p id="endText"></p><div class="row" style="justify-content:center"><button id="again">もう一度</button><button id="next">次のレベル</button><button id="endMenu">メニューへ</button></div></div></div>
   </div>
-  <aside>
+  <aside class="menu" id="menu">
+    <section class="card mcard">
+      <h2 class="mt">あそぶ設定</h2>
+      <div class="opt"><span>対戦相手</span><div class="seg" data-k="opp"><button data-v="2p">2人で</button><button data-v="cpu">CPU</button></div></div>
+      <div class="opt cpuonly"><span>CPUの強さ</span><div class="seg" data-k="cpuLv"><button data-v="0">よわい</button><button data-v="1">ふつう</button><button data-v="2">つよい</button></div></div>
+      <div class="opt cpuonly"><span>あなたは</span><div class="seg" data-k="side"><button data-v="1">黒・先手</button><button data-v="2">白・後手</button></div></div>
+      <div class="opt"><span>レベル</span><div class="seg lvseg" data-k="level"></div></div>
+      <div class="opt"><span>斜め</span><div class="seg" data-k="diag"><button data-v="0">なし</button><button data-v="1">あり（上級）</button></div></div>
+      <button id="start" class="start">▶ スタート</button>
+      <ol class="how">
+        <li>相手の石を、縦か横ではさむとひっくり返る</li>
+        <li>列は辺をまたいで、立方体をぐるっと一周</li>
+        <li>頂点のまわりの角3つをそろえると<b>ロック</b>（もう返らない）</li>
+      </ol>
+    </section>
+  </aside>
+  <aside class="play" id="play">
     <section class="card">
       <div class="score">
-        <div class="pl b" id="plB"><div class="who"><span class="dot"></span>黒（先手）</div><div class="n" id="nB">2</div><div class="lk" id="lkB">ロック 0</div></div>
+        <div class="pl b" id="plB"><div class="who"><span class="dot"></span><span id="bName">黒</span></div><div class="n" id="nB">2</div><div class="lk" id="lkB">ロック 0</div></div>
         <div class="pl w" id="plW"><div class="who"><span class="dot"></span><span id="wName">白</span></div><div class="n" id="nW">2</div><div class="lk" id="lkW">ロック 0</div></div>
       </div>
       <p id="status" aria-live="polite"></p>
+      <p id="cfg" class="cfg"></p>
     </section>
     <section class="card net">
       <h2>展開図（ここからも置けます）</h2>
@@ -91,32 +124,20 @@ details li{margin:3px 0}
       <small>金の枠＝いま正面に見えている面</small>
     </section>
     <section class="card">
-      <h2>レベル</h2>
-      <div class="row lv" id="lv"></div>
-    </section>
-    <section class="card">
-      <h2>上級ルール</h2>
-      <div class="row"><button id="diag">斜め なし</button></div>
-      <small style="display:block;color:var(--muted);font-size:13px;margin-top:6px">斜めの列も辺をまたいで続き、頂点にぶつかると行き止まり。切り替えると最初からになります。</small>
-    </section>
-    <section class="card">
       <h2>操作</h2>
       <div class="row">
-        <button id="m2" class="on">2人で遊ぶ</button>
-        <button id="mc">CPUと対戦</button>
-      </div>
-      <div class="row" style="margin-top:8px">
         <button id="undo">待った</button>
         <button id="last">最後の手へ</button>
         <button id="home">正面へ</button>
         <button id="snd">音 あり</button>
+        <button id="toMenu">メニューへ</button>
       </div>
     </section>
     <section class="card">
       <details>
         <summary>ルール</summary>
         <ul>
-          <li>相手の石を<b>縦か横</b>にはさむとひっくり返る。斜めはなし。</li>
+          <li>相手の石を<b>縦か横</b>にはさむとひっくり返る。</li>
           <li>縦横の列は辺をまたいで、立方体を<b>ぐるっと一周</b>している。</li>
           <li>頂点のまわりの角マス3つを全部自分の色にすると<b>ロック</b>。もうひっくり返らない。</li>
           <li>相手のロック石は壁。その先まではさめない。</li>
@@ -233,6 +254,38 @@ function createEngine(N,START,useKo,useDiag){
   const count=g=>[1,2].map(c=>g.board.filter(v=>v===c).length);
   return {N,cells,lines,vertexList,newGame,flipsFor,legalMoves,play,count};
 }
+// ==AI== CPUの考え方（0=よわい 1=ふつう 2=つよい）
+function cpuChoose(E,G,level,lockLove){
+  const me=G.turn, moves=E.legalMoves(G);
+  if(!moves.length) return -1;
+  const cp=g=>({board:g.board.slice(),locked:g.locked.slice(),ko:new Set(g.ko),turn:g.turn,passes:g.passes,over:g.over});
+  if(level===0 && Math.random()<0.75) return moves[Math.floor(Math.random()*moves.length)]; // よわい：ほぼランダム
+  if(level<=1){ // ふつう：その1手で多く返す・ロックを狙う
+    let best=-1,bs=-1e9;
+    for(const m of moves){ const g=cp(G), r=E.play(g,m);
+      const sc=r.flips.length+r.newLocks.length*lockLove-(g.turn!==me?E.legalMoves(g).length*0.3:0)+Math.random()*0.6;
+      if(sc>bs){bs=sc;best=m;} }
+    return best;
+  }
+  // つよい：相手のいちばん嫌な返し手まで読む
+  const total=E.cells.length, opp=3-me;
+  const evalPos=g=>{ let lk=0,st=0,empty=0;
+    for(let i=0;i<total;i++){ const v=g.board[i]; if(!v){empty++;continue;} const sg=v===me?1:-1; st+=sg; if(g.locked[i]) lk+=sg; }
+    if(g.over) return st>0?1e6+st:st<0?-1e6+st:0;
+    const mob=E.legalMoves(g,me).length-E.legalMoves(g,opp).length, late=1-empty/total;
+    return lk*6+mob*1.5+st*(0.2+2*late*late);
+  };
+  let best=moves[0],bs=-1e9;
+  for(const m of moves){
+    const g=cp(G); E.play(g,m); let worst;
+    if(g.over||g.turn===me) worst=evalPos(g);
+    else { worst=1e9; for(const m2 of E.legalMoves(g)){ const h=cp(g); E.play(h,m2); const v=evalPos(h); if(v<worst) worst=v; } }
+    worst+=Math.random()*0.3;
+    if(worst>bs){bs=worst;best=m;}
+  }
+  return best;
+}
+// ==/AI==
 const snap=g=>({board:g.board.slice(),locked:g.locked.slice(),ko:new Set(g.ko),turn:g.turn,passes:g.passes,over:g.over});
 
 // ---------- 3D ----------
@@ -252,7 +305,7 @@ const AX=[new THREE.Vector3(1,0,0),new THREE.Vector3(0,1,0),new THREE.Vector3(0,
 const UP=new THREE.Vector3(0,1,0), FWD=new THREE.Vector3(0,0,1);
 const FELT=0x16774c, FELT_HOVER=0x3a9a6a;
 
-let E,G,O=[],gems=[],box,cell,levelIdx=0,history=[],busy=false,lastMove=-1,cpuMode=false,sound=true,hoverId=-1,diagOn=false,hoverFlips=[],koOn=false; // 返し返し禁止（不採用。trueにすると試せる）
+let E,G,O=[],gems=[],box,cell,levelIdx=0,history=[],busy=false,lastMove=-1,cpuMode=false,cpuColor=2,inMenu=true,gameId=0,sound=true,hoverId=-1,diagOn=false,hoverFlips=[],koOn=false; // 返し返し禁止（不採用。trueにすると試せる）
 const tweens=[];
 function tween(dur,fn,delay=0){ return new Promise(res=>tweens.push({t0:performance.now()+delay,dur:Math.max(1,dur),fn,res})); }
 
@@ -290,7 +343,7 @@ function build(){
 }
 function setDiscColor(id,c){ O[id].disc.material.color.setHex(c===1?0x1b1b1b:0xf5f3ec); }
 function sync(){
-  const moves=(!G.over && !busy && !(cpuMode&&G.turn===2))?new Set(E.legalMoves(G)):new Set();
+  const moves=(!inMenu && !G.over && !busy && !isCpu())?new Set(E.legalMoves(G)):new Set();
   O.forEach((o,i)=>{
     const v=G.board[i]; o.disc.visible=!!v; if(v) setDiscColor(i,v);
     o.ring.visible=G.locked[i]; o.koRing.visible=G.ko.has(i); o.marker.visible=moves.has(i);
@@ -348,18 +401,38 @@ function updateUI(){
   const lk=c=>E.vertexList.filter(v=>G.locked[v.ids[0]]&&G.board[v.ids[0]]===c).length;
   $('lkB').textContent='ロック '+lk(1); $('lkW').textContent='ロック '+lk(2);
   $('plB').classList.toggle('turn',!G.over&&G.turn===1); $('plW').classList.toggle('turn',!G.over&&G.turn===2);
-  $('wName').textContent=cpuMode?'白（CPU）':'白';
-  $('status').textContent=G.over?'ゲーム終了':(G.turn===1?'黒':'白')+'の番です'+(cpuMode&&G.turn===2?'（考え中…）':'');
+  $('bName').textContent=cpuMode?(cpuColor===1?'黒（CPU）':'黒（あなた）'):'黒（先手）'; $('wName').textContent=cpuMode?(cpuColor===2?'白（CPU）':'白（あなた）'):'白';
+  $('status').textContent=G.over?'ゲーム終了':(G.turn===1?'黒':'白')+'の番です'+(isCpu()?'（CPU考え中…）':'');
   $('undo').disabled=!history.length||busy;
   $('last').disabled=lastMove<0;
 }
 function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('on'); clearTimeout(toast.h); toast.h=setTimeout(()=>t.classList.remove('on'),1600); }
-function buildLevels(){
-  $('lv').innerHTML=LEVELS.map((l,i)=>`<button data-i="${i}" class="${i===levelIdx?'on':''}">${l.name}<span>${l.sub||l.n+'×'+l.n}</span></button>`).join('');
+// ---------- 設定（前回の設定を覚えておく） ----------
+const S={opp:'2p',cpuLv:1,side:1,level:0,diag:0};
+try{ Object.assign(S,JSON.parse(localStorage.getItem('r3d-settings')||'{}')); }catch(e){}
+function saveS(){ try{ localStorage.setItem('r3d-settings',JSON.stringify(S)); }catch(e){} }
+function applyS(){
+  cpuMode=S.opp==='cpu'; cpuColor=3-(+S.side); levelIdx=Math.min(+S.level,LEVELS.length-1); diagOn=!!+S.diag;
+}
+const isCpu=()=>cpuMode&&G.turn===cpuColor;
+function renderMenu(){
+  document.querySelector('.lvseg').innerHTML=LEVELS.map((l,i)=>`<button data-v="${i}">${l.n}×${l.n}${l.bonus?'<small>おまけ</small>':''}</button>`).join('');
+  document.querySelectorAll('.seg').forEach(g=>g.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(S[g.dataset.k])===b.dataset.v)));
+  document.querySelectorAll('.cpuonly').forEach(e=>e.style.display=S.opp==='cpu'?'':'none');
+}
+function cfgText(){
+  const L=LEVELS[levelIdx];
+  return `${L.bonus?'おまけ ':''}${L.n}×${L.n}・斜め${diagOn?'あり':'なし'}・`+(cpuMode?`CPU${['よわい','ふつう','つよい'][S.cpuLv]}（あなたは${cpuColor===2?'黒':'白'}）`:'2人で');
+}
+function showMenu(){ inMenu=true; document.body.classList.add('inmenu'); $('end').classList.remove('on'); applyS(); renderMenu(); newGame(); }
+function startPlay(){
+  saveS(); applyS(); inMenu=false; document.body.classList.remove('inmenu');
+  newGame(); turnTo(HOME); $('hint').style.opacity=1;
+  if(isCpu()) setTimeout(cpuMove,CFG.CPUの考える時間+300);
 }
 function newGame(){
-  const L=LEVELS[levelIdx]; E=createEngine(L.n,L.start,koOn,diagOn); $('diagRule').style.display=diagOn?'':'none'; G=E.newGame(); history=[]; lastMove=-1; busy=false; hoverId=-1; hoverFlips=[];
-  $('end').classList.remove('on'); build(); buildLevels(); sync(); updateViewFace();
+  gameId++; const L=LEVELS[levelIdx]; E=createEngine(L.n,L.start,koOn,diagOn); $('diagRule').style.display=diagOn?'':'none'; G=E.newGame(); history=[]; lastMove=-1; busy=false; hoverId=-1; hoverFlips=[];
+  $('end').classList.remove('on'); build(); sync(); updateViewFace(); $('cfg').textContent=cfgText();
 }
 
 // ---------- 効果音 ----------
@@ -375,11 +448,11 @@ function sfx(type){
 
 // ---------- 手を打つ ----------
 async function doMove(id){
-  if(busy||G.over) return;
+  if(busy||G.over||inMenu) return;
   const me=G.turn;
   if(!E.flipsFor(G,id,me).length) return;
-  if(!(cpuMode&&me===2)) history.push({g:snap(G),last:lastMove});
-  busy=true; setHover(-1);
+  if(!(cpuMode&&me===cpuColor)) history.push({g:snap(G),last:lastMove});
+  busy=true; setHover(-1); const gid=gameId;
   const r=E.play(G,id); lastMove=id;
   O.forEach(o=>{o.marker.visible=false;o.koRing.visible=false;});
   // 置いた石：上から落ちて弾む
@@ -398,11 +471,13 @@ async function doMove(id){
     },d);
   });
   await Promise.all([pop,...jobs]);
+  if(gid!==gameId) return;
   if(r.newLocks.length) await lockFx(r.newLocks);
+  if(gid!==gameId) return;
   busy=false; sync();
   if(G.over) return showEnd();
   if(G.passes===1){ sfx('pass'); toast(`${G.turn===1?'白':'黒'}はパス（置ける場所がありません）`); }
-  if(cpuMode&&G.turn===2) setTimeout(cpuMove,CFG.CPUの考える時間);
+  if(isCpu()) setTimeout(cpuMove,CFG.CPUの考える時間);
 }
 function flash(id){ const m=O[id].tile.material; tween(T(420),t=>{ const k=1-t; m.emissive.setRGB(0.55*k,0.4*k,0.05*k); }); }
 async function lockFx(list){
@@ -415,18 +490,14 @@ async function lockFx(list){
   toast(`${G.board[list[0].ids[0]]===1?'黒':'白'}が頂点をロック！`);
 }
 function cpuMove(){
-  if(G.over||G.turn!==2||!cpuMode) return;
-  let best=-1,bs=-1e9;
-  for(const m of E.legalMoves(G)){
-    const g=snap(G), r=E.play(g,m);
-    const sc=r.flips.length+r.newLocks.length*CFG.CPUのロック好き-(g.turn===1?E.legalMoves(g).length*0.3:0)+Math.random()*0.6;
-    if(sc>bs){bs=sc;best=m;}
-  }
-  if(best>=0) doMove(best);
+  if(inMenu||G.over||!isCpu()||busy) return;
+  const m=cpuChoose(E,G,+S.cpuLv,CFG.CPUのロック好き);
+  if(m>=0) doMove(m);
 }
 function showEnd(){
   const [b,w]=E.count(G);
-  $('endTitle').textContent=b>w?'黒の勝ち！':w>b?(cpuMode?'CPUの勝ち':'白の勝ち！'):'引き分け';
+  const win=b>w?1:w>b?2:0;
+  $('endTitle').textContent=!win?'引き分け':cpuMode?(win===cpuColor?'CPUの勝ち':'あなたの勝ち！'):(win===1?'黒の勝ち！':'白の勝ち！');
   $('endText').textContent=`黒 ${b} − ${w} 白`;
   const nx=LEVELS.findIndex((l,i)=>i>levelIdx&&!l.bonus); $('next').style.display=nx>0?'':'none';
   setTimeout(()=>$('end').classList.add('on'),T(400));
@@ -445,9 +516,9 @@ function setHover(id){
   if(hoverId>=0 && O[hoverId]) O[hoverId].tile.material.color.setHex(FELT);
   hoverFlips.forEach(k=>O[k]&&O[k].tile.material.color.setHex(FELT)); hoverFlips=[];
   hoverId=id;
-  const ok=id>=0&&!busy&&!G.over&&!(cpuMode&&G.turn===2)&&E.flipsFor(G,id,G.turn).length;
+  const ok=id>=0&&!inMenu&&!busy&&!G.over&&!isCpu()&&E.flipsFor(G,id,G.turn).length;
   if(ok){ O[id].tile.material.color.setHex(FELT_HOVER); hoverFlips=E.flipsFor(G,id,G.turn); hoverFlips.forEach(k=>O[k].tile.material.color.setHex(0x8a7a2a)); } else hoverId=-1;
-  renderNet(new Set((!busy&&!G.over&&!(cpuMode&&G.turn===2))?E.legalMoves(G):[]));
+  renderNet(new Set((!inMenu&&!busy&&!G.over&&!isCpu())?E.legalMoves(G):[]));
 }
 
 // ---------- 入力 ----------
@@ -472,7 +543,7 @@ stage.addEventListener('pointermove',e=>{
   down.px=e.clientX; down.py=e.clientY;
 });
 stage.addEventListener('pointerup',e=>{
-  if(down&&!down.drag&&!e.target.closest('.end')){ const id=pick(e); if(id>=0) doMove(id); }
+  if(down&&!down.drag&&!inMenu&&!e.target.closest('.end')){ const id=pick(e); if(id>=0) doMove(id); }
   down=null; stage.classList.remove('drag');
 });
 stage.addEventListener('pointercancel',()=>{ down=null; stage.classList.remove('drag'); });
@@ -484,24 +555,24 @@ addEventListener('keydown',e=>{
   const a={ArrowLeft:[UP,-0.12],ArrowRight:[UP,0.12],ArrowUp:[AX[0],-0.12],ArrowDown:[AX[0],0.12]}[e.key];
   if(a&&!e.target.closest('button')){ e.preventDefault(); root.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(a[0],a[1])); updateViewFace(); }
 });
-$('lv').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b||b.disabled) return; levelIdx=+b.dataset.i; newGame(); });
-$('m2').onclick=()=>{ cpuMode=false; $('m2').classList.add('on'); $('mc').classList.remove('on'); newGame(); };
-$('mc').onclick=()=>{ cpuMode=true; $('mc').classList.add('on'); $('m2').classList.remove('on'); newGame(); };
 $('undo').onclick=undo; $('last').onclick=showLast; $('home').onclick=()=>turnTo(HOME);
 $('snd').onclick=()=>{ sound=!sound; $('snd').textContent='音 '+(sound?'あり':'なし'); };
-$('again').onclick=newGame;
-$('diag').onclick=()=>{ diagOn=!diagOn; $('diag').textContent='斜め '+(diagOn?'あり':'なし'); $('diag').classList.toggle('on',diagOn); newGame(); toast('上級ルール：斜め'+(diagOn?'あり':'なし')+'で最初から'); };
-$('next').onclick=()=>{ const nx=LEVELS.findIndex((l,i)=>i>levelIdx&&!l.bonus); if(nx>0){ levelIdx=nx; newGame(); } };
+$('next').onclick=()=>{ const nx=LEVELS.findIndex((l,i)=>i>levelIdx&&!l.bonus); if(nx>0){ S.level=nx; startPlay(); } };
+$('again').onclick=startPlay;
+$('start').onclick=startPlay;
+$('toMenu').onclick=showMenu; $('endMenu').onclick=showMenu;
+$('menu').addEventListener('click',e=>{ const b=e.target.closest('.seg button'); if(!b) return; const k=b.parentElement.dataset.k; S[k]=k==='opp'?b.dataset.v:+b.dataset.v; applyS(); renderMenu(); if(k==='level'||k==='diag') newGame(); });
 
 // ---------- 描画ループ ----------
 const ro=new ResizeObserver(()=>{ const w=stage.clientWidth,h=stage.clientHeight; renderer.setSize(w,h,false); camera.aspect=w/h; camera.position.set(0,0,12.2/Math.min(1,camera.aspect)); camera.updateProjectionMatrix(); });
 ro.observe(stage);
 function loop(now){
   for(let i=tweens.length-1;i>=0;i--){ const tw=tweens[i]; if(now<tw.t0) continue; const t=Math.min(1,(now-tw.t0)/tw.dur); tw.fn(t); if(t>=1){ tweens.splice(i,1); tw.res(); } }
+  if(inMenu&&!down){ root.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(UP,0.004)); }
   const pulse=0.75+0.25*Math.sin(now/260); O.forEach(o=>{ if(o.marker.visible) o.marker.material.opacity=pulse; });
   renderer.render(scene,camera); requestAnimationFrame(loop);
 }
-newGame(); requestAnimationFrame(loop);
+document.body.classList.add('inmenu'); applyS(); renderMenu(); newGame(); requestAnimationFrame(loop);
 }
 </script>
 </body>
