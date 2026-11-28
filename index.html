@@ -581,7 +581,7 @@ let seBus=null,bgmBus=null;
 function audio(){
   if(!ac){ ac=new (window.AudioContext||window.webkitAudioContext)(); seBus=ac.createGain(); bgmBus=ac.createGain(); seBus.connect(ac.destination); bgmBus.connect(ac.destination); }
   if(ac.state==='suspended') ac.resume();
-  seBus.gain.value=sound?+S.se:0; bgmBus.gain.value=sound?+S.bgm*0.6:0;
+  seBus.gain.value=sound?+S.se:0; bgmBus.gain.value=sound?+S.bgm*1.0:0; // BGM全体の大きさ（1.0が基準）
   return ac;
 }
 function noiseBuf(){ if(noiseBuf.b) return noiseBuf.b; const b=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate),d=b.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; return noiseBuf.b=b; }
@@ -633,7 +633,7 @@ function bgmStep(s,t,p,late){
   const b=bgmBus, i=s%16;
   if([0,6,8,11].includes(i)) tone(t,110,0.35,{type:'sine',g:0.5,bus:b,slide:45});           // 太鼓（ドン）
   if(p>0.35&&(i===4||i===12)) nz(t,0.08,{type:'bandpass',f0:1800,f1:900,q:2,g:0.25,bus:b}); // カッ（ふち打ち）
-  if(p>0.2){ const n=MEL[s%MEL.length]; if(n>=0) tone(t,SCALE[n],0.22,{type:'sawtooth',g:0.05,bus:b}); } // 三味線風の旋律
+  if(p>0.2){ const n=MEL[s%MEL.length]; if(n>=0) tone(t,SCALE[n],0.22,{type:'sawtooth',g:0.075,bus:b}); } // 三味線風の旋律
   if(p>0.55&&s%2===1) nz(t,0.03,{type:'highpass',f0:7000,f1:5000,g:0.06,bus:b});            // 細かい刻み
   if(late&&(i===0||i===3)) tone(t,55,0.18,{type:'sine',g:0.6,bus:b,slide:40});               // 心臓の鼓動
 }
