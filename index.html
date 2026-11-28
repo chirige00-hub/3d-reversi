@@ -40,7 +40,12 @@ header p{margin:0;color:var(--muted);font-size:14px}
 .end.on{display:grid}
 .end>div{background:#fffaf0;color:#2a1f14;border-radius:20px;padding:24px 28px;text-align:center;box-shadow:0 20px 40px rgba(0,0,0,.35);max-width:90%}
 .end b{display:block;font-size:30px;line-height:1.1;margin-bottom:6px}
-.end p{margin:0 0 14px;color:#6b5a45}
+.end p{margin:0 0 10px;color:#6b5a45}
+.stats{margin:0 auto 14px;border-collapse:collapse;font-size:14px}
+.stats th,.stats td{padding:4px 10px;border-bottom:1px solid #e2d4bc}
+.stats td{text-align:right;font-variant-numeric:tabular-nums;font-weight:700}
+.stats th{text-align:left;font-weight:500;color:#6b5a45}
+.stats thead th{text-align:right;color:#2a1f14;font-weight:700}
 aside{display:grid;gap:14px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px 16px}
 .card h2{font-size:13px;margin:0 0 8px;color:var(--muted);font-weight:700}
@@ -122,7 +127,7 @@ details li{margin:3px 0}
     <div class="tut" id="tut"><b id="tutStep"></b><span id="tutMsg"></span><button id="tutQuit">やめる</button></div>
     <div class="hint" id="hint">ドラッグで回す ／ 金の点に置ける</div>
     <div class="toast" id="toast"></div>
-    <div class="end" id="end"><div><b id="endTitle"></b><p id="endText"></p><div class="row" style="justify-content:center"><button id="again">もう一度</button><button id="next">次のレベル</button><button id="endMenu">メニューへ</button></div></div></div>
+    <div class="end" id="end"><div><b id="endTitle"></b><p id="endText"></p><table class="stats" id="endStats"></table><div class="row" style="justify-content:center"><button id="again">もう一度</button><button id="next">次のレベル</button><button id="endMenu">メニューへ</button></div></div></div>
   </div>
   <aside class="menu" id="menu">
     <section class="card mcard">
@@ -134,6 +139,7 @@ details li{margin:3px 0}
       <div class="opt notpuz"><span>斜め</span><div class="seg" data-k="diag"><button data-v="0">なし</button><button data-v="1">あり（上級）</button></div></div>
       <p id="puzNote" class="puznote" style="display:none">あなたは黒。相手は絶対に負けない打ち方をする白です。黒が最善に打てば必ず勝てます。勝つ手順を見つけよう！</p>
       <button id="start" class="start">▶ スタート</button>
+      <button id="resume" class="tutbtn" style="display:none"></button>
       <button id="tutBtn" class="tutbtn">はじめての人：1分で練習</button>
       <ol class="how">
         <li>相手の石を、縦か横ではさむとひっくり返る</li>
@@ -196,6 +202,7 @@ const CFG = {
   カドカギ時の揺れ: 0.12,  // カドカギがかかったときの画面の揺れの大きさ
   CPUの考える時間: 550,    // CPUが打つまでの間（ミリ秒）
   CPUのカドカギ好き: 8,    // 大きいほどCPUがカドカギを狙う
+  スマホは2回タップで置く: true, // タッチ操作では1回目で返る石を表示、同じマスをもう一度タップで置く
   CPUの手を見せる: true,   // CPUが見えない面に打つとき、立方体を自動で回して見せる
   見えている面の目安: 0.3, // 小さいほど、斜めに見える面でも「見えている」とみなす（0〜1）
 };
@@ -351,7 +358,7 @@ const AX=[new THREE.Vector3(1,0,0),new THREE.Vector3(0,1,0),new THREE.Vector3(0,
 const UP=new THREE.Vector3(0,1,0), FWD=new THREE.Vector3(0,0,1);
 const FELT=0x16774c, FELT_HOVER=0x3a9a6a;
 
-let E,G,O=[],gems=[],box,cell,levelIdx=0,history=[],busy=false,lastMove=-1,cpuMode=false,cpuColor=2,inMenu=true,gameId=0,lastMark=null,puzzle=false,puzMemo=new Map(),hintSet=new Set(),hintsUsed=0,puzLost=false,sound=true,hoverId=-1,diagOn=false,hoverFlips=[],koOn=false; // 返し返し禁止（不採用。trueにすると試せる）
+let E,G,O=[],gems=[],box,cell,levelIdx=0,history=[],busy=false,lastMove=-1,cpuMode=false,cpuColor=2,inMenu=true,gameId=0,lastMark=null,puzzle=false,puzMemo=new Map(),ST=null,pendingId=-1,lastPtr='mouse',hintSet=new Set(),hintsUsed=0,puzLost=false,sound=true,hoverId=-1,diagOn=false,hoverFlips=[],koOn=false; // 返し返し禁止（不採用。trueにすると試せる）
 const tweens=[];
 function tween(dur,fn,delay=0){ return new Promise(res=>tweens.push({t0:performance.now()+delay,dur:Math.max(1,dur),fn,res})); }
 
@@ -505,20 +512,39 @@ function renderMenu(){
   document.querySelectorAll('.notpuz').forEach(e=>e.style.display=puzzle?'none':'');
   $('puzNote').style.display=puzzle?'':'none';
   $('start').textContent=puzzle?'▶ パズルに挑戦':'▶ スタート';
+  const sv=loadSave(); $('resume').style.display=sv?'':'none';
+  if(sv){ const L=LEVELS[Math.min(+sv.S.level,LEVELS.length-1)]; $('resume').textContent='▶ 続きから（'+(L.bonus?'2×2パズル':L.n+'×'+L.n+(sv.S.opp==='cpu'?'・CPU'+['よわい','ふつう','つよい'][sv.S.cpuLv]:'・2人で'))+'）'; }
 }
 function cfgText(){
   const L=LEVELS[levelIdx];
   if(puzzle) return '2×2パズル：黒で、負けない白に勝て';
   return `${L.n}×${L.n}・斜め${diagOn?'あり':'なし'}・`+(cpuMode?`CPU${['よわい','ふつう','つよい'][S.cpuLv]}（あなたは${cpuColor===2?'黒':'白'}）`:'2人で');
 }
+function saveGame(){
+  if(inMenu||tutStep>=0||!G||G.over) return;
+  const ser=g=>({board:g.board,locked:g.locked,ko:[...g.ko],turn:g.turn,passes:g.passes,over:g.over});
+  try{ localStorage.setItem('r3d-save',JSON.stringify({S:{...S},g:ser(G),hist:history.map(h=>({g:ser(h.g),last:h.last,st:h.st})),last:lastMove,st:ST,hints:hintsUsed})); }catch(e){}
+}
+function clearSave(){ try{ localStorage.removeItem('r3d-save'); }catch(e){} }
+function loadSave(){ try{ return JSON.parse(localStorage.getItem('r3d-save')||'null'); }catch(e){ return null; } }
+function resumeGame(){
+  const d=loadSave(); if(!d) return;
+  const de=g=>({board:g.board,locked:g.locked,ko:new Set(g.ko),turn:g.turn,passes:g.passes,over:g.over});
+  Object.assign(S,d.S); saveS(); applyS(); endTutorial(); inMenu=false; document.body.classList.remove('inmenu');
+  newGame(); G=de(d.g); history=d.hist.map(h=>({g:de(h.g),last:h.last,st:h.st})); lastMove=d.last; ST=d.st; hintsUsed=d.hints||0;
+  if(puzzle) puzLost=solveVal(E,G,puzMemo)<=0;
+  sync(); turnTo(HOME); toast('前回の続きから');
+  if(isCpu()) setTimeout(cpuMove,CFG.CPUの考える時間+300);
+}
 function showMenu(){ endTutorial(); inMenu=true; document.body.classList.add('inmenu'); $('end').classList.remove('on'); applyS(); renderMenu(); newGame(); }
 function startPlay(){
-  endTutorial(); saveS(); applyS(); inMenu=false; document.body.classList.remove('inmenu');
+  endTutorial(); clearSave(); saveS(); applyS(); inMenu=false; document.body.classList.remove('inmenu');
   newGame(); turnTo(HOME); $('hint').style.opacity=1;
   if(isCpu()) setTimeout(cpuMove,CFG.CPUの考える時間+300);
 }
 function newGame(){
   gameId++; hintSet=new Set(); hintsUsed=0; puzLost=false; $('hint2').style.display=puzzle?'':'none';
+  ST={max:[0,0,0],total:[0,0,0],moves:0}; pendingId=-1;
   const L=LEVELS[levelIdx]; E=createEngine(L.n,L.start,koOn,diagOn); $('diagRule').style.display=diagOn?'':'none'; G=E.newGame(); history=[]; lastMove=-1; busy=false; hoverId=-1; hoverFlips=[];
   $('end').classList.remove('on'); build(); sync(); updateViewFace(); $('cfg').textContent=cfgText();
 }
@@ -538,12 +564,13 @@ function sfx(type){
 async function doMove(id){
   if(busy||G.over||inMenu) return;
   if(tutStep>=0&&id!==tutTarget) return;
-  hintSet=new Set();
+  hintSet=new Set(); pendingId=-1;
   const me=G.turn;
   if(!E.flipsFor(G,id,me).length) return;
-  if(!(cpuMode&&me===cpuColor)) history.push({g:snap(G),last:lastMove});
+  if(!(cpuMode&&me===cpuColor)) history.push({g:snap(G),last:lastMove,st:JSON.parse(JSON.stringify(ST))});
   busy=true; setHover(-1); const gid=gameId;
   const r=E.play(G,id); lastMove=id;
+  ST.max[me]=Math.max(ST.max[me],r.flips.length); ST.total[me]+=r.flips.length; ST.moves++;
   O.forEach(o=>{o.marker.visible=false;o.koRing.visible=false;});
   // 置いた石：上から落ちて弾む
   const o=O[id]; setDiscColor(id,me); o.disc.visible=true; o.ring.visible=false;
@@ -564,7 +591,7 @@ async function doMove(id){
   if(gid!==gameId) return;
   if(r.newLocks.length) await lockFx(r.newLocks);
   if(gid!==gameId) return;
-  busy=false; sync();
+  busy=false; sync(); saveGame();
   if(tutStep>=0){ tutNext(); return; }
   if(G.over) return showEnd();
   if(puzzle&&me===1&&!G.over&&!puzLost&&solveVal(E,G,puzMemo)<=0){ puzLost=true; toast('この手で勝ち筋がなくなりました…「待った」でやり直せます'); }
@@ -597,20 +624,28 @@ async function cpuMove(){
   }
   doMove(m);
 }
+function statsHTML(){
+  const lk=c=>E.vertexList.filter(v=>G.locked[v.ids[0]]&&G.board[v.ids[0]]===c).length;
+  const nm=c=>cpuMode?(c===cpuColor?(c===1?'黒(CPU)':'白(CPU)'):(c===1?'黒(あなた)':'白(あなた)')):(c===1?'黒':'白');
+  const row=(t,f)=>`<tr><th>${t}</th><td>${f(1)}</td><td>${f(2)}</td></tr>`;
+  return `<thead><tr><th></th><th>${nm(1)}</th><th>${nm(2)}</th></tr></thead><tbody>`+
+    row('カドカギ',lk)+row('1手で返した最大',c=>ST.max[c]+'枚')+row('返した合計',c=>ST.total[c]+'枚')+`</tbody>`;
+}
 function showEnd(){
+  clearSave(); $('endStats').innerHTML=statsHTML();
   const [b,w]=E.count(G);
   const win=b>w?1:w>b?2:0;
   if(puzzle){ $('endTitle').textContent=win===1?'パズルクリア！':'残念…もう一度挑戦'; $('endText').textContent=`黒 ${b} − ${w} 白`+(win===1?`（ヒント${hintsUsed?hintsUsed+'回':'なし'}）`:''); $('next').style.display='none'; setTimeout(()=>$('end').classList.add('on'),T(400)); return; }
   $('endTitle').textContent=!win?'引き分け':cpuMode?(win===cpuColor?'CPUの勝ち':'あなたの勝ち！'):(win===1?'黒の勝ち！':'白の勝ち！');
-  $('endText').textContent=`黒 ${b} − ${w} 白`;
+  $('endText').textContent=`黒 ${b} − ${w} 白（${ST.moves}手）`;
   const nx=LEVELS.findIndex((l,i)=>i>levelIdx&&!l.bonus); $('next').style.display=nx>0?'':'none';
   setTimeout(()=>$('end').classList.add('on'),T(400));
 }
 function undo(){
   if(busy||!history.length) return;
-  const h=history.pop(); G=h.g; lastMove=h.last; hintSet=new Set(); $('end').classList.remove('on');
+  const h=history.pop(); G=h.g; lastMove=h.last; if(h.st) ST=h.st; hintSet=new Set(); pendingId=-1; $('end').classList.remove('on');
   if(puzzle) puzLost=solveVal(E,G,puzMemo)<=0;
-  sync();
+  sync(); saveGame();
 }
 function turnTo(q,ms=420){ const from=root.quaternion.clone(); return tween(T(ms),t=>{ const e=1-Math.pow(1-t,3); root.quaternion.slerpQuaternions(from,q,e); updateViewFace(); }); }
 function showLast(){
@@ -637,6 +672,13 @@ function pick(ev){
   return hit?O.findIndex(o=>o.tile===hit.object):-1;
 }
 let down=null;
+addEventListener('pointerdown',e=>{ lastPtr=e.pointerType||'mouse'; },true);
+function tapCell(id){
+  if(id<0){ pendingId=-1; setHover(-1); return; }
+  if(lastPtr==='mouse'||!CFG.スマホは2回タップで置く){ doMove(id); return; }
+  if(id===pendingId){ pendingId=-1; doMove(id); return; }
+  setHover(id); pendingId=hoverId; if(pendingId>=0) toast('もう一度タップで置く');
+}
 stage.addEventListener('pointerdown',e=>{ if(e.target.closest('.end,.tut')) return; down={x:e.clientX,y:e.clientY,px:e.clientX,py:e.clientY,drag:false}; stage.setPointerCapture(e.pointerId); });
 stage.addEventListener('pointermove',e=>{
   if(!down){ if(e.pointerType==='mouse') setHover(pick(e)); return; }
@@ -649,12 +691,12 @@ stage.addEventListener('pointermove',e=>{
   down.px=e.clientX; down.py=e.clientY;
 });
 stage.addEventListener('pointerup',e=>{
-  if(down&&!down.drag&&!inMenu&&!e.target.closest('.end,.tut')){ const id=pick(e); if(id>=0) doMove(id); }
+  if(down&&!down.drag&&!inMenu&&!e.target.closest('.end,.tut')){ tapCell(pick(e)); }
   down=null; stage.classList.remove('drag');
 });
 stage.addEventListener('pointercancel',()=>{ down=null; stage.classList.remove('drag'); });
-stage.addEventListener('pointerleave',()=>{ if(!down) setHover(-1); });
-$('net').addEventListener('click',e=>{ const id=e.target.dataset&&e.target.dataset.id; if(id!==undefined) doMove(+id); });
+stage.addEventListener('pointerleave',e=>{ if(!down&&e.pointerType==='mouse') setHover(-1); });
+$('net').addEventListener('click',e=>{ const id=e.target.dataset&&e.target.dataset.id; tapCell(id!==undefined?+id:-1); });
 $('net').addEventListener('mouseover',e=>{ const id=e.target.dataset&&e.target.dataset.id; setHover(id!==undefined?+id:-1); });
 $('net').addEventListener('mouseleave',()=>setHover(-1));
 addEventListener('keydown',e=>{
@@ -671,7 +713,7 @@ $('hint2').onclick=()=>{
 $('snd').onclick=()=>{ sound=!sound; $('snd').textContent='音 '+(sound?'あり':'なし'); };
 $('next').onclick=()=>{ const nx=LEVELS.findIndex((l,i)=>i>levelIdx&&!l.bonus); if(nx>0){ S.level=nx; startPlay(); } };
 $('again').onclick=startPlay;
-$('start').onclick=startPlay;
+$('start').onclick=startPlay; $('resume').onclick=resumeGame;
 $('tutBtn').onclick=startTutorial; $('tutQuit').onclick=showMenu;
 $('toMenu').onclick=showMenu; $('endMenu').onclick=showMenu;
 $('menu').addEventListener('click',e=>{ const b=e.target.closest('.seg button'); if(!b) return; const k=b.parentElement.dataset.k; S[k]=k==='opp'?b.dataset.v:+b.dataset.v; applyS(); renderMenu(); if(k==='level'||k==='diag') newGame(); });
