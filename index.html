@@ -98,7 +98,9 @@ body.intut .tut{display:flex}body.intut .hint{display:none}
 .puznote{margin:0 0 10px;font-size:14px;background:light-dark(#eef7f1,#1d2e24);border-radius:12px;padding:10px 12px}
 .flashfx{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:3}
 .bigtxt{position:absolute;left:0;right:0;top:38%;text-align:center;font-weight:900;font-size:clamp(30px,6vw,56px);color:#ffd45a;-webkit-text-stroke:2px #3a2200;text-shadow:0 4px 0 #3a2200,0 0 24px rgba(255,200,60,.8);pointer-events:none;opacity:0;z-index:4}
-.linkbtn{display:block;margin-top:8px;min-height:40px;font-size:14px}
+.linkbtn{min-height:40px;font-size:14px;flex:none;padding:0 12px}
+.fxnote{display:flex;align-items:center;gap:8px;padding:8px 10px!important}
+.fxnote span{flex:1;font-size:13px;line-height:1.4}
 body:not(.indemo) .democard{display:none}
 body.indemo .play .card:not(.democard){display:none}
 body.indemo .hint{display:none}
@@ -114,13 +116,15 @@ details li{margin:3px 0}
 @media(max-width:760px){.game{grid-template-columns:minmax(0,1fr)}.stage{height:min(92vw,560px)}h1{font-size:28px}}
 /* スマホのメニュー画面：立方体を小さくして、スタートボタンまで1画面に収める */
 @media(max-width:760px){
-  body.inmenu header{padding-top:12px}
+  body.inmenu header{padding-top:8px;padding-bottom:2px}
   body.inmenu header p{display:none}
   body.inmenu .game{gap:12px;padding-bottom:16px}
-  body.inmenu .stage{height:max(150px,calc(100svh - 540px));border-width:6px;border-radius:18px}
+  body.inmenu .stage{border-width:6px;border-radius:18px}
   .mcard{padding:12px 14px}
-  .mt{font-size:18px!important;margin:0 0 8px!important}
-  .opt{grid-template-columns:5em minmax(0,1fr);align-items:center;margin-bottom:8px;gap:8px}
+  .mt{display:none}
+  .opt{grid-template-columns:5em minmax(0,1fr);align-items:center;margin-bottom:6px;gap:8px}
+  .mcard .seg button,.mcard .linkbtn{min-height:42px}
+  .mcard .puznote{margin-bottom:6px}
   .start{min-height:52px;font-size:18px}
   .how{margin-top:10px;font-size:13px}
 }
@@ -149,8 +153,8 @@ details li{margin:3px 0}
       <div class="opt cpuonly"><span>CPUの強さ</span><div class="seg" data-k="cpuLv"><button data-v="0">よわい</button><button data-v="1">ふつう</button><button data-v="2">つよい</button></div></div>
       <div class="opt cpuonly"><span>あなたは</span><div class="seg" data-k="side"><button data-v="1">黒・先手</button><button data-v="2">白・後手</button></div></div>
       <div class="opt"><span>レベル</span><div class="seg lvseg" data-k="level"></div></div>
-      <div class="opt"><span>演出</span><div class="seg" data-k="fx"><button data-v="0">ふつう</button><button data-v="1">カミナリ（裏モード）</button></div></div>
-      <p id="fxNote" class="puznote" style="display:none">雷の光が点滅します。光の点滅が苦手な方はご注意ください。BGMが流れます。<button id="demoBtn" class="linkbtn">演出の見本を見る</button></p>
+      <div class="opt"><span>演出</span><div class="seg" data-k="fx"><button data-v="0">ふつう</button><button data-v="1">カミナリ</button></div></div>
+      <p id="fxNote" class="puznote fxnote" style="display:none"><span>裏モード：雷の光が点滅します（苦手な方はご注意を）。BGMあり。</span><button id="demoBtn" class="linkbtn">見本を見る</button></p>
       <div class="opt notpuz"><span>斜め</span><div class="seg" data-k="diag"><button data-v="0">なし</button><button data-v="1">あり（上級）</button></div></div>
       <p id="puzNote" class="puznote" style="display:none">あなたは黒。相手は絶対に負けない打ち方をする白です。黒が最善に打てば必ず勝てます。勝つ手順を見つけよう！</p>
       <button id="start" class="start">▶ スタート</button>
@@ -512,7 +516,7 @@ const TUT=[
   {msg:'頂点のまわりの角3つを自分の色でそろえると「カドカギ」がかかります。光るマスに置いて、右上の角にカギをかけよう',set:[[2,2,3,1],[2,3,2,1],[3,2,0,2],[3,2,-2,1]],t:[3,2,2],done:'カドカギ！ 金の輪の石はもう返らない'},
 ];
 let tutStep=-1,tutTarget=-1;
-function startTutorial(){ inMenu=false; document.body.classList.remove('inmenu'); document.body.classList.add('intut'); cpuMode=false; levelIdx=0; diagOn=false; newGame(); loadTut(0); }
+function startTutorial(){ $('stage').style.height=''; inMenu=false; document.body.classList.remove('inmenu'); document.body.classList.add('intut'); cpuMode=false; levelIdx=0; diagOn=false; newGame(); loadTut(0); }
 function loadTut(i){
   tutStep=i; const st=TUT[i];
   G.board.fill(0); G.locked.fill(false); G.ko=new Set(); G.turn=1; G.over=false; G.passes=0; history=[]; lastMove=-1;
@@ -537,7 +541,7 @@ function renderMenu(){
   document.querySelectorAll('.cpuonly').forEach(e=>e.style.display=S.opp==='cpu'&&!puzzle?'':'none');
   document.querySelectorAll('.notpuz').forEach(e=>e.style.display=puzzle?'none':'');
   $('puzNote').style.display=puzzle?'':'none'; $('fxNote').style.display=fxOn?'':'none';
-  $('start').textContent=puzzle?'▶ パズルに挑戦':'▶ スタート';
+  $('start').textContent=puzzle?'▶ パズルに挑戦':'▶ スタート'; requestAnimationFrame(fitMenu);
   const sv=loadSave(); $('resume').style.display=sv?'':'none';
   if(sv){ const L=LEVELS[Math.min(+sv.S.level,LEVELS.length-1)]; $('resume').textContent='▶ 続きから（'+(L.bonus?'2×2パズル':L.n+'×'+L.n+(sv.S.opp==='cpu'?'・CPU'+['よわい','ふつう','つよい'][sv.S.cpuLv]:'・2人で'))+'）'; }
 }
@@ -554,7 +558,7 @@ function saveGame(){
 function clearSave(){ try{ localStorage.removeItem('r3d-save'); }catch(e){} }
 function loadSave(){ try{ return JSON.parse(localStorage.getItem('r3d-save')||'null'); }catch(e){ return null; } }
 function resumeGame(){
-  const d=loadSave(); if(!d) return;
+  const d=loadSave(); if(!d) return; $('stage').style.height='';
   const de=g=>({board:g.board,locked:g.locked,ko:new Set(g.ko),turn:g.turn,passes:g.passes,over:g.over});
   Object.assign(S,d.S); saveS(); applyS(); endTutorial(); inMenu=false; document.body.classList.remove('inmenu');
   newGame(); G=de(d.g); history=d.hist.map(h=>({g:de(h.g),last:h.last,st:h.st})); lastMove=d.last; ST=d.st; hintsUsed=d.hints||0;
@@ -562,9 +566,18 @@ function resumeGame(){
   sync(); turnTo(HOME); toast('前回の続きから'); if(fxOn) bgmStart();
   if(isCpu()) setTimeout(cpuMove,CFG.CPUの考える時間+300);
 }
+function fitMenu(){
+  const st=$('stage');
+  if(!inMenu||innerWidth>760){ st.style.height=''; return; }
+  // スタートボタンの下端が、いま見えている画面の高さに収まるように立方体の枠を決める
+  const cur=st.offsetHeight, startBottom=$('start').getBoundingClientRect().bottom+scrollY;
+  const h=Math.max(100,Math.min(380,cur+(innerHeight-8-startBottom)));
+  st.style.height=h+'px';
+}
+addEventListener('resize',()=>fitMenu());
 function showMenu(){ endTutorial(); bgmStop(); inDemo=false; document.body.classList.remove('indemo'); inMenu=true; document.body.classList.add('inmenu'); $('end').classList.remove('on'); applyS(); renderMenu(); newGame(); }
 function startPlay(){
-  endTutorial(); clearSave(); saveS(); applyS(); inMenu=false; document.body.classList.remove('inmenu');
+  $('stage').style.height=''; endTutorial(); clearSave(); saveS(); applyS(); inMenu=false; document.body.classList.remove('inmenu');
   newGame(); turnTo(HOME); $('hint').style.opacity=1; if(fxOn) bgmStart();
   if(isCpu()) setTimeout(cpuMove,CFG.CPUの考える時間+300);
 }
@@ -635,7 +648,6 @@ function bgmStep(s,t,p,late){
   if(p>0.35&&(i===4||i===12)) nz(t,0.08,{type:'bandpass',f0:1800,f1:900,q:2,g:0.25,bus:b}); // カッ（ふち打ち）
   if(p>0.2){ const n=MEL[s%MEL.length]; if(n>=0) tone(t,SCALE[n],0.22,{type:'sawtooth',g:0.075,bus:b}); } // 三味線風の旋律
   if(p>0.55&&s%2===1) nz(t,0.03,{type:'highpass',f0:7000,f1:5000,g:0.06,bus:b});            // 細かい刻み
-  if(late&&(i===0||i===3)) tone(t,55,0.18,{type:'sine',g:0.6,bus:b,slide:40});               // 心臓の鼓動
 }
 
 // ---------- カミナリモードの演出 ----------
@@ -713,7 +725,7 @@ function fxRingOwn(ring){ sfxFx('fanfare');
   tween(2400,t=>{ mesh.material.opacity=Math.min(1,t*5)*(1-t)*(0.75+0.25*Math.sin(t*40)); }).then(()=>{ root.remove(mesh); mesh.geometry.dispose(); });
 }
 // ---------- 演出の見本 ----------
-function startDemo(){
+function startDemo(){ $('stage').style.height='';
   bgmStop(); endTutorial(); inMenu=false; inDemo=true; document.body.classList.remove('inmenu'); document.body.classList.add('indemo');
   cpuMode=false; puzzle=false; levelIdx=1; diagOn=false; fxOn=true; newGame();
   G.board=G.board.map(()=>Math.random()<.75?(Math.random()<.5?1:2):0); sync(); turnTo(HOME);
