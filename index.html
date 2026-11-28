@@ -189,9 +189,10 @@ const CFG = {
 // ==============================================================================================
 // スタート配置（正面の面）。[横, 縦, 色] 色は1=黒 2=白
 const EVEN = [[-1,1,2],[1,1,1],[-1,-1,1],[1,-1,2]];                    // 偶数面：中央に4つ
-const ODD  = [[-2,2,2],[0,2,1],[2,2,2],[-2,0,1],[0,0,2],[2,0,1]];      // 奇数面：中央の段とその上の段に交互に6つ
+const ODD  = [[-2,2,2],[0,2,1],[2,2,2],[-2,0,1],[0,0,2],[2,0,1]];      // 5×5：中央の段とその上の段に交互に6つ
+const ODD3 = [[-2,2,1],[0,2,2],[0,0,1],[2,0,2],[-2,-2,1],[2,-2,2]];   // 3×3：●○・／・●○／●・○（つよい同士で五分になる配置）
 const LEVELS = [
-  {name:'Lv1',n:3,start:ODD},{name:'Lv2',n:4,start:EVEN},{name:'Lv3',n:5,start:ODD},{name:'Lv4',n:6,start:EVEN},
+  {name:'Lv1',n:3,start:ODD3},{name:'Lv2',n:4,start:EVEN},{name:'Lv3',n:5,start:ODD},{name:'Lv4',n:6,start:EVEN},
   {name:'おまけ',n:2,start:EVEN,sub:'2×2 一発勝負',bonus:true},
 ];
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
