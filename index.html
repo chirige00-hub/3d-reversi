@@ -56,7 +56,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 button.on{background:var(--felt);color:#fff;border-color:var(--felt)}
 button:disabled{opacity:.45;cursor:not-allowed}
 .end button{background:#0f5a3c;color:#fff;border:0}
-.lv button{flex:1 1 30%;padding:0 6px;font-size:14px;line-height:1.15}
+.lv button{flex:1 1 22%;padding:0 6px;font-size:14px;line-height:1.15}
 .lv button span{display:block;font-size:12px;font-weight:500}
 details{font-size:15px}
 summary{cursor:pointer;font-weight:700;min-height:28px}
@@ -95,6 +95,11 @@ details li{margin:3px 0}
       <div class="row lv" id="lv"></div>
     </section>
     <section class="card">
+      <h2>テスト設定</h2>
+      <div class="row"><button id="ko" class="on">返し返し禁止 ON</button></div>
+      <small style="display:block;color:var(--muted);font-size:13px;margin-top:6px">水色の輪＝返されたばかりで、次の1手は返せない石。切り替えると最初からになります。</small>
+    </section>
+    <section class="card">
       <h2>操作</h2>
       <div class="row">
         <button id="m2" class="on">2人で遊ぶ</button>
@@ -115,6 +120,7 @@ details li{margin:3px 0}
           <li>縦横の列は辺をまたいで、立方体を<b>ぐるっと一周</b>している。</li>
           <li>頂点のまわりの角マス3つを全部自分の色にすると<b>ロック</b>。もうひっくり返らない。</li>
           <li>相手のロック石は壁。その先まではさめない。</li>
+          <li id="koRule">返されたばかりの石（水色の輪）は、次の1手のあいだロックと同じ。すぐには返し返せない。</li>
           <li>置けないときはパス。2人とも置けなくなったら、石が多いほうの勝ち。</li>
         </ul>
       </details>
@@ -137,12 +143,18 @@ const CFG = {
   CPUのロック好き: 8,      // 大きいほどCPUがロックを狙う
 };
 // ==============================================================================================
-const LEVELS = [{lv:1,n:2},{lv:2,n:3,soon:true},{lv:3,n:4},{lv:4,n:5,soon:true},{lv:5,n:6}];
+// スタート配置（正面の面）。[横, 縦, 色] 色は1=黒 2=白
+const EVEN = [[-1,1,2],[1,1,1],[-1,-1,1],[1,-1,2]];                    // 偶数面：中央に4つ
+const ODD  = [[-2,2,2],[0,2,1],[2,2,2],[-2,0,1],[0,0,2],[2,0,1]];      // 奇数面：中央の段とその上の段に交互に6つ
+const LEVELS = [
+  {name:'Lv1',n:3,start:ODD},{name:'Lv2',n:4,start:EVEN},{name:'Lv3',n:5,start:ODD},{name:'Lv4',n:6,start:EVEN},
+  {name:'おまけ',n:2,start:EVEN,sub:'2×2 一発勝負',bonus:true},
+];
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const T = (ms) => reduce ? ms * 0.3 : ms;
 
 // ---------- ルールエンジン ----------
-function createEngine(N){
+function createEngine(N,START,useKo){
   const cells=[], index=new Map(), key=p=>p.join(',');
   for(let a=0;a<3;a++) for(const s of [1,-1]){
     const [b,c]=[0,1,2].filter(x=>x!==a);
@@ -169,9 +181,8 @@ function createEngine(N){
   const vertexList=[...vm.values()];
   function newGame(){
     const board=new Array(cells.length).fill(0), locked=new Array(cells.length).fill(false);
-    const put=(x,y,v)=>{ board[index.get(key([x,y,N]))]=v; };
-    put(-1,1,2); put(1,1,1); put(-1,-1,1); put(1,-1,2);
-    return {board,locked,turn:1,passes:0,over:false};
+    for(const [x,y,v] of START) board[index.get(key([x,y,N]))]=v;
+    return {board,locked,ko:new Set(),turn:1,passes:0,over:false};
   }
   function flipsFor(g,id,me){
     if(g.board[id]!==0) return [];
@@ -179,7 +190,7 @@ function createEngine(N){
     for(const seq of lines[id]){
       const tmp=[];
       for(const k of seq){
-        if(g.board[k]===opp && !g.locked[k]){ tmp.push(k); continue; }
+        if(g.board[k]===opp && !g.locked[k] && !g.ko.has(k)){ tmp.push(k); continue; }
         if(g.board[k]===me && tmp.length) out.push(...tmp);
         break;
       }
@@ -196,14 +207,15 @@ function createEngine(N){
     const f=flipsFor(g,id,g.turn); if(!f.length) return null;
     g.board[id]=g.turn; f.forEach(k=>g.board[k]=g.turn);
     const newLocks=updateLocks(g);
+    g.ko=useKo?new Set(f.filter(k=>!g.locked[k])):new Set(); // 返し返し禁止：返されたばかりの石は次の1手のあいだ壁
     g.turn=3-g.turn; g.passes=0;
-    if(!legalMoves(g).length){ g.turn=3-g.turn; g.passes=1; if(!legalMoves(g).length) g.over=true; }
+    if(!legalMoves(g).length){ g.ko=new Set(); g.turn=3-g.turn; g.passes=1; if(!legalMoves(g).length) g.over=true; }
     return {flips:f,newLocks};
   }
   const count=g=>[1,2].map(c=>g.board.filter(v=>v===c).length);
   return {N,cells,lines,vertexList,newGame,flipsFor,legalMoves,play,count};
 }
-const snap=g=>({board:g.board.slice(),locked:g.locked.slice(),turn:g.turn,passes:g.passes,over:g.over});
+const snap=g=>({board:g.board.slice(),locked:g.locked.slice(),ko:new Set(g.ko),turn:g.turn,passes:g.passes,over:g.over});
 
 // ---------- 3D ----------
 const $=id=>document.getElementById(id);
@@ -222,7 +234,7 @@ const AX=[new THREE.Vector3(1,0,0),new THREE.Vector3(0,1,0),new THREE.Vector3(0,
 const UP=new THREE.Vector3(0,1,0), FWD=new THREE.Vector3(0,0,1);
 const FELT=0x16774c, FELT_HOVER=0x3a9a6a;
 
-let E,G,O=[],gems=[],box,cell,levelIdx=0,history=[],busy=false,lastMove=-1,cpuMode=false,sound=true,hoverId=-1;
+let E,G,O=[],gems=[],box,cell,levelIdx=0,history=[],busy=false,lastMove=-1,cpuMode=false,sound=true,hoverId=-1,koOn=true;
 const tweens=[];
 function tween(dur,fn,delay=0){ return new Promise(res=>tweens.push({t0:performance.now()+delay,dur:Math.max(1,dur),fn,res})); }
 
@@ -247,7 +259,9 @@ function build(){
     disc.position.y=cell*0.07; pivot.add(disc);
     const ring=new THREE.Mesh(ringG,new THREE.MeshStandardMaterial({color:0xe8b64a,emissive:0x5a3c00,roughness:.3,metalness:.6}));
     ring.rotation.x=Math.PI/2; ring.position.y=cell*0.065; disc.add(ring);
-    return {tile,marker,pivot,disc,ring,n};
+    const koRing=new THREE.Mesh(ringG,new THREE.MeshBasicMaterial({color:0x5fd3ff,transparent:true,opacity:.9}));
+    koRing.rotation.x=Math.PI/2; koRing.position.y=cell*0.07; koRing.scale.set(.75,.75,.75); disc.add(koRing);
+    return {tile,marker,pivot,disc,ring,koRing,n};
   });
   const gemG=new THREE.OctahedronGeometry(0.13);
   gems=E.vertexList.map(v=>{
@@ -261,7 +275,7 @@ function sync(){
   const moves=(!G.over && !busy && !(cpuMode&&G.turn===2))?new Set(E.legalMoves(G)):new Set();
   O.forEach((o,i)=>{
     const v=G.board[i]; o.disc.visible=!!v; if(v) setDiscColor(i,v);
-    o.ring.visible=G.locked[i]; o.marker.visible=moves.has(i);
+    o.ring.visible=G.locked[i]; o.koRing.visible=G.ko.has(i); o.marker.visible=moves.has(i);
     o.disc.rotation.set(0,0,0); o.disc.scale.set(1,1,1); o.disc.position.y=cell*0.07;
   });
   E.vertexList.forEach((v,i)=>{ const c=G.locked[v.ids[0]]?G.board[v.ids[0]]:0; gems[i].material.color.setHex(c===1?0x1b1b1b:c===2?0xfaf7ee:0x8d9a90); gems[i].material.emissive.setHex(c?0x6a4a00:0x000000); });
@@ -298,8 +312,9 @@ function renderNet(moves){
     r.setAttribute('fill', id===hoverId&&moves.has(id)?'#3a9a6a':'#16774c');
     s.setAttribute('fill', v===1?'#1b1b1b':v===2?'#f5f3ec':moves.has(id)?'#e8b64a':'none');
     s.setAttribute('r', v?0.32:0.12);
-    s.setAttribute('stroke', G.locked[id]?'#e8b64a':id===lastMove?'#ff5a5a':v===2?'#b9b2a2':'none');
-    s.setAttribute('stroke-width', G.locked[id]||id===lastMove?0.12:0.04);
+    const ko=G.ko.has(id);
+    s.setAttribute('stroke', G.locked[id]?'#e8b64a':ko?'#5fd3ff':id===lastMove?'#ff5a5a':v===2?'#b9b2a2':'none');
+    s.setAttribute('stroke-width', G.locked[id]||ko||id===lastMove?0.12:0.04);
   });
 }
 function updateViewFace(){
@@ -322,10 +337,10 @@ function updateUI(){
 }
 function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('on'); clearTimeout(toast.h); toast.h=setTimeout(()=>t.classList.remove('on'),1600); }
 function buildLevels(){
-  $('lv').innerHTML=LEVELS.map((l,i)=>`<button data-i="${i}" ${l.soon?'disabled':''} class="${i===levelIdx?'on':''}">Lv${l.lv}<span>${l.soon?'準備中':l.n+'×'+l.n}</span></button>`).join('');
+  $('lv').innerHTML=LEVELS.map((l,i)=>`<button data-i="${i}" class="${i===levelIdx?'on':''}">${l.name}<span>${l.sub||l.n+'×'+l.n}</span></button>`).join('');
 }
 function newGame(){
-  E=createEngine(LEVELS[levelIdx].n); G=E.newGame(); history=[]; lastMove=-1; busy=false; hoverId=-1;
+  const L=LEVELS[levelIdx]; E=createEngine(L.n,L.start,koOn); G=E.newGame(); history=[]; lastMove=-1; busy=false; hoverId=-1;
   $('end').classList.remove('on'); build(); buildLevels(); sync(); updateViewFace();
 }
 
@@ -348,7 +363,7 @@ async function doMove(id){
   if(!(cpuMode&&me===2)) history.push({g:snap(G),last:lastMove});
   busy=true; setHover(-1);
   const r=E.play(G,id); lastMove=id;
-  O.forEach(o=>o.marker.visible=false);
+  O.forEach(o=>{o.marker.visible=false;o.koRing.visible=false;});
   // 置いた石：上から落ちて弾む
   const o=O[id]; setDiscColor(id,me); o.disc.visible=true; o.ring.visible=false;
   sfx('put');
@@ -395,7 +410,7 @@ function showEnd(){
   const [b,w]=E.count(G);
   $('endTitle').textContent=b>w?'黒の勝ち！':w>b?(cpuMode?'CPUの勝ち':'白の勝ち！'):'引き分け';
   $('endText').textContent=`黒 ${b} − ${w} 白`;
-  const nx=LEVELS.findIndex((l,i)=>i>levelIdx&&!l.soon); $('next').style.display=nx>0?'':'none';
+  const nx=LEVELS.findIndex((l,i)=>i>levelIdx&&!l.bonus); $('next').style.display=nx>0?'':'none';
   setTimeout(()=>$('end').classList.add('on'),T(400));
 }
 function undo(){
@@ -456,7 +471,8 @@ $('mc').onclick=()=>{ cpuMode=true; $('mc').classList.add('on'); $('m2').classLi
 $('undo').onclick=undo; $('last').onclick=showLast; $('home').onclick=()=>turnTo(HOME);
 $('snd').onclick=()=>{ sound=!sound; $('snd').textContent='音 '+(sound?'あり':'なし'); };
 $('again').onclick=newGame;
-$('next').onclick=()=>{ const nx=LEVELS.findIndex((l,i)=>i>levelIdx&&!l.soon); if(nx>0){ levelIdx=nx; newGame(); } };
+$('next').onclick=()=>{ const nx=LEVELS.findIndex((l,i)=>i>levelIdx&&!l.bonus); if(nx>0){ levelIdx=nx; newGame(); } };
+$('ko').onclick=()=>{ koOn=!koOn; $('ko').textContent='返し返し禁止 '+(koOn?'ON':'OFF'); $('ko').classList.toggle('on',koOn); $('koRule').style.display=koOn?'':'none'; newGame(); toast('返し返し禁止を'+(koOn?'ON':'OFF')+'にして最初から'); };
 
 // ---------- 描画ループ ----------
 const ro=new ResizeObserver(()=>{ const w=stage.clientWidth,h=stage.clientHeight; renderer.setSize(w,h,false); camera.aspect=w/h; camera.position.set(0,0,12.2/Math.min(1,camera.aspect)); camera.updateProjectionMatrix(); });
