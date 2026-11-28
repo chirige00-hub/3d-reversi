@@ -175,6 +175,8 @@ const CFG = {
   ロック時の揺れ: 0.12,    // ロックしたときの画面の揺れの大きさ
   CPUの考える時間: 550,    // CPUが打つまでの間（ミリ秒）
   CPUのロック好き: 8,      // 大きいほどCPUがロックを狙う
+  CPUの手を見せる: true,   // CPUが見えない面に打つとき、立方体を自動で回して見せる
+  見えている面の目安: 0.3, // 小さいほど、斜めに見える面でも「見えている」とみなす（0〜1）
 };
 // ==============================================================================================
 // スタート配置（正面の面）。[横, 縦, 色] 色は1=黒 2=白
@@ -318,7 +320,7 @@ const AX=[new THREE.Vector3(1,0,0),new THREE.Vector3(0,1,0),new THREE.Vector3(0,
 const UP=new THREE.Vector3(0,1,0), FWD=new THREE.Vector3(0,0,1);
 const FELT=0x16774c, FELT_HOVER=0x3a9a6a;
 
-let E,G,O=[],gems=[],box,cell,levelIdx=0,history=[],busy=false,lastMove=-1,cpuMode=false,cpuColor=2,inMenu=true,gameId=0,sound=true,hoverId=-1,diagOn=false,hoverFlips=[],koOn=false; // 返し返し禁止（不採用。trueにすると試せる）
+let E,G,O=[],gems=[],box,cell,levelIdx=0,history=[],busy=false,lastMove=-1,cpuMode=false,cpuColor=2,inMenu=true,gameId=0,lastMark=null,sound=true,hoverId=-1,diagOn=false,hoverFlips=[],koOn=false; // 返し返し禁止（不採用。trueにすると試せる）
 const tweens=[];
 function tween(dur,fn,delay=0){ return new Promise(res=>tweens.push({t0:performance.now()+delay,dur:Math.max(1,dur),fn,res})); }
 
@@ -348,6 +350,8 @@ function build(){
     return {tile,marker,pivot,disc,ring,koRing,n};
   });
   const gemG=new THREE.OctahedronGeometry(0.13);
+  lastMark=new THREE.Mesh(new THREE.RingGeometry(cell*0.1,cell*0.16,28),new THREE.MeshBasicMaterial({color:0xff4d4d,side:THREE.DoubleSide}));
+  lastMark.rotation.x=-Math.PI/2; lastMark.visible=false;
   gems=E.vertexList.map(v=>{
     const m=new THREE.Mesh(gemG,new THREE.MeshStandardMaterial({color:0x8d9a90,roughness:.3,metalness:.3,emissive:0x000000}));
     m.position.set(...v.sign).multiplyScalar(2.07); root.add(m); return m;
@@ -362,6 +366,7 @@ function sync(){
     o.ring.visible=G.locked[i]; o.koRing.visible=G.ko.has(i); o.marker.visible=moves.has(i);
     o.disc.rotation.set(0,0,0); o.disc.scale.set(1,1,1); o.disc.position.y=cell*0.07;
   });
+  if(lastMark){ if(lastMove>=0&&G.board[lastMove]){ O[lastMove].disc.add(lastMark); lastMark.position.set(0,cell*0.062,0); lastMark.visible=true; } else lastMark.visible=false; }
   E.vertexList.forEach((v,i)=>{ const c=G.locked[v.ids[0]]?G.board[v.ids[0]]:0; gems[i].material.color.setHex(c===1?0x1b1b1b:c===2?0xfaf7ee:0x8d9a90); gems[i].material.emissive.setHex(c?0x6a4a00:0x000000); });
   renderNet(moves); updateUI();
 }
@@ -502,10 +507,19 @@ async function lockFx(list){
   root.position.copy(base);
   toast(`${G.board[list[0].ids[0]]===1?'黒':'白'}が頂点をロック！`);
 }
-function cpuMove(){
+async function cpuMove(){
   if(inMenu||G.over||!isCpu()||busy) return;
   const m=cpuChoose(E,G,+S.cpuLv,CFG.CPUのロック好き);
-  if(m>=0) doMove(m);
+  if(m<0) return;
+  // 見えない面に打つときは、先に立方体を回して打つ場所を見せる
+  const nW=O[m].n.clone().applyQuaternion(root.quaternion);
+  if(CFG.CPUの手を見せる && nW.z<CFG.見えている面の目安){
+    const gid=gameId; busy=true;
+    const target=new THREE.Vector3(0.22,0.3,1).normalize();
+    await turnTo(new THREE.Quaternion().setFromUnitVectors(nW,target).multiply(root.quaternion),520);
+    busy=false; if(gid!==gameId||inMenu) return;
+  }
+  doMove(m);
 }
 function showEnd(){
   const [b,w]=E.count(G);
@@ -519,7 +533,7 @@ function undo(){
   if(busy||!history.length) return;
   const h=history.pop(); G=h.g; lastMove=h.last; $('end').classList.remove('on'); sync();
 }
-function turnTo(q){ const from=root.quaternion.clone(); tween(T(420),t=>{ const e=1-Math.pow(1-t,3); root.quaternion.slerpQuaternions(from,q,e); updateViewFace(); }); }
+function turnTo(q,ms=420){ const from=root.quaternion.clone(); return tween(T(ms),t=>{ const e=1-Math.pow(1-t,3); root.quaternion.slerpQuaternions(from,q,e); updateViewFace(); }); }
 function showLast(){
   if(lastMove<0) return;
   const n=O[lastMove].n, target=new THREE.Vector3(0.35,0.4,1).normalize();
