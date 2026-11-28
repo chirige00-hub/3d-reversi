@@ -80,6 +80,7 @@ body.intut .tut{display:flex}body.intut .hint{display:none}
 .tut span{flex:1 1 200px}
 .tut button{min-height:36px;font-size:14px;background:#fff;color:#2a1f14;border-color:#e2d4bc}
 .tutbtn{width:100%;margin-top:8px}
+.puznote{margin:0 0 10px;font-size:14px;background:light-dark(#eef7f1,#1d2e24);border-radius:12px;padding:10px 12px}
 .cfg{margin:4px 0 0;font-size:13px;color:var(--muted)}
 summary{cursor:pointer;font-weight:700;min-height:28px}
 details ul{margin:8px 0 0;padding-left:1.2em}
@@ -116,11 +117,12 @@ details li{margin:3px 0}
   <aside class="menu" id="menu">
     <section class="card mcard">
       <h2 class="mt">あそぶ設定</h2>
-      <div class="opt"><span>対戦相手</span><div class="seg" data-k="opp"><button data-v="2p">2人で</button><button data-v="cpu">CPU</button></div></div>
+      <div class="opt notpuz"><span>対戦相手</span><div class="seg" data-k="opp"><button data-v="2p">2人で</button><button data-v="cpu">CPU</button></div></div>
       <div class="opt cpuonly"><span>CPUの強さ</span><div class="seg" data-k="cpuLv"><button data-v="0">よわい</button><button data-v="1">ふつう</button><button data-v="2">つよい</button></div></div>
       <div class="opt cpuonly"><span>あなたは</span><div class="seg" data-k="side"><button data-v="1">黒・先手</button><button data-v="2">白・後手</button></div></div>
       <div class="opt"><span>レベル</span><div class="seg lvseg" data-k="level"></div></div>
-      <div class="opt"><span>斜め</span><div class="seg" data-k="diag"><button data-v="0">なし</button><button data-v="1">あり（上級）</button></div></div>
+      <div class="opt notpuz"><span>斜め</span><div class="seg" data-k="diag"><button data-v="0">なし</button><button data-v="1">あり（上級）</button></div></div>
+      <p id="puzNote" class="puznote" style="display:none">あなたは黒。相手は絶対に負けない打ち方をする白です。黒が最善に打てば必ず勝てます。勝つ手順を見つけよう！</p>
       <button id="start" class="start">▶ スタート</button>
       <button id="tutBtn" class="tutbtn">はじめての人：1分で練習</button>
       <ol class="how">
@@ -148,6 +150,7 @@ details li{margin:3px 0}
       <h2>操作</h2>
       <div class="row">
         <button id="undo">待った</button>
+        <button id="hint2" style="display:none">ヒント</button>
         <button id="last">最後の手へ</button>
         <button id="home">正面へ</button>
         <button id="snd">音 あり</button>
@@ -193,7 +196,7 @@ const ODD  = [[-2,2,2],[0,2,1],[2,2,2],[-2,0,1],[0,0,2],[2,0,1]];      // 5×5�
 const ODD3 = [[-2,2,1],[0,2,2],[0,0,1],[2,0,2],[-2,-2,1],[2,-2,2]];   // 3×3：●○・／・●○／●・○（つよい同士で五分になる配置）
 const LEVELS = [
   {name:'Lv1',n:3,start:ODD3},{name:'Lv2',n:4,start:EVEN},{name:'Lv3',n:5,start:ODD},{name:'Lv4',n:6,start:EVEN},
-  {name:'おまけ',n:2,start:EVEN,sub:'2×2 一発勝負',bonus:true},
+  {name:'パズル',n:2,start:EVEN,sub:'2×2 パズル',bonus:true},
 ];
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const T = (ms) => reduce ? ms * 0.3 : ms;
@@ -309,6 +312,15 @@ function cpuChoose(E,G,level,lockLove){
   }
   return best;
 }
+// パズル用：最後まで読み切る（黒−白の最終石差。2×2なら一瞬）
+function solveVal(E,g,memo){
+  if(g.over){ const c=E.count(g); return c[0]-c[1]; }
+  const k=g.board.join('')+g.locked.map(Number).join('')+g.turn;
+  if(memo.has(k)) return memo.get(k);
+  let best=g.turn===1?-1e9:1e9;
+  for(const m of E.legalMoves(g)){ const h={board:g.board.slice(),locked:g.locked.slice(),ko:new Set(),turn:g.turn,passes:g.passes,over:g.over}; E.play(h,m); const v=solveVal(E,h,memo); best=g.turn===1?Math.max(best,v):Math.min(best,v); }
+  memo.set(k,best); return best;
+}
 // ==/AI==
 const snap=g=>({board:g.board.slice(),locked:g.locked.slice(),ko:new Set(g.ko),turn:g.turn,passes:g.passes,over:g.over});
 
@@ -329,7 +341,7 @@ const AX=[new THREE.Vector3(1,0,0),new THREE.Vector3(0,1,0),new THREE.Vector3(0,
 const UP=new THREE.Vector3(0,1,0), FWD=new THREE.Vector3(0,0,1);
 const FELT=0x16774c, FELT_HOVER=0x3a9a6a;
 
-let E,G,O=[],gems=[],box,cell,levelIdx=0,history=[],busy=false,lastMove=-1,cpuMode=false,cpuColor=2,inMenu=true,gameId=0,lastMark=null,sound=true,hoverId=-1,diagOn=false,hoverFlips=[],koOn=false; // 返し返し禁止（不採用。trueにすると試せる）
+let E,G,O=[],gems=[],box,cell,levelIdx=0,history=[],busy=false,lastMove=-1,cpuMode=false,cpuColor=2,inMenu=true,gameId=0,lastMark=null,puzzle=false,puzMemo=new Map(),hintSet=new Set(),hintsUsed=0,puzLost=false,sound=true,hoverId=-1,diagOn=false,hoverFlips=[],koOn=false; // 返し返し禁止（不採用。trueにすると試せる）
 const tweens=[];
 function tween(dur,fn,delay=0){ return new Promise(res=>tweens.push({t0:performance.now()+delay,dur:Math.max(1,dur),fn,res})); }
 
@@ -372,7 +384,7 @@ function sync(){
   const moves=movesNow();
   O.forEach((o,i)=>{
     const v=G.board[i]; o.disc.visible=!!v; if(v) setDiscColor(i,v);
-    o.ring.visible=G.locked[i]; o.koRing.visible=G.ko.has(i); o.marker.visible=moves.has(i);
+    o.ring.visible=G.locked[i]; o.koRing.visible=G.ko.has(i); o.marker.visible=moves.has(i); o.marker.material.color.setHex(hintSet.has(i)?0x5fd3ff:0xe8b64a);
     o.disc.rotation.set(0,0,0); o.disc.scale.set(1,1,1); o.disc.position.y=cell*0.07;
   });
   if(lastMark){ if(lastMove>=0&&G.board[lastMove]){ O[lastMove].disc.add(lastMark); lastMark.position.set(0,cell*0.062,0); lastMark.visible=true; } else lastMark.visible=false; }
@@ -408,7 +420,7 @@ function renderNet(moves){
   E.cells.forEach((c,id)=>{
     const r=netRects[id], s=netStones[id], v=G.board[id];
     r.setAttribute('fill', id===hoverId&&moves.has(id)?'#3a9a6a':hoverFlips.includes(id)?'#8a7a2a':'#16774c');
-    s.setAttribute('fill', v===1?'#1b1b1b':v===2?'#f5f3ec':moves.has(id)?'#e8b64a':'none');
+    s.setAttribute('fill', v===1?'#1b1b1b':v===2?'#f5f3ec':moves.has(id)?(hintSet.has(id)?'#5fd3ff':'#e8b64a'):'none');
     s.setAttribute('r', v?0.32:0.12);
     const ko=G.ko.has(id);
     s.setAttribute('stroke', G.locked[id]?'#e8b64a':ko?'#5fd3ff':id===lastMove?'#ff5a5a':v===2?'#b9b2a2':'none');
@@ -428,7 +440,8 @@ function updateUI(){
   const lk=c=>E.vertexList.filter(v=>G.locked[v.ids[0]]&&G.board[v.ids[0]]===c).length;
   $('lkB').textContent='ロック '+lk(1); $('lkW').textContent='ロック '+lk(2);
   $('plB').classList.toggle('turn',!G.over&&G.turn===1); $('plW').classList.toggle('turn',!G.over&&G.turn===2);
-  $('bName').textContent=cpuMode?(cpuColor===1?'黒（CPU）':'黒（あなた）'):'黒（先手）'; $('wName').textContent=cpuMode?(cpuColor===2?'白（CPU）':'白（あなた）'):'白';
+  if(puzzle){ $('bName').textContent='黒（あなた）'; $('wName').textContent='白（最強）'; } else {
+  $('bName').textContent=cpuMode?(cpuColor===1?'黒（CPU）':'黒（あなた）'):'黒（先手）'; $('wName').textContent=cpuMode?(cpuColor===2?'白（CPU）':'白（あなた）'):'白'; }
   $('status').textContent=G.over?'ゲーム終了':(G.turn===1?'黒':'白')+'の番です'+(isCpu()?'（CPU考え中…）':'');
   $('undo').disabled=!history.length||busy;
   $('last').disabled=lastMove<0;
@@ -440,6 +453,8 @@ try{ Object.assign(S,JSON.parse(localStorage.getItem('r3d-settings')||'{}')); }c
 function saveS(){ try{ localStorage.setItem('r3d-settings',JSON.stringify(S)); }catch(e){} }
 function applyS(){
   cpuMode=S.opp==='cpu'; cpuColor=3-(+S.side); levelIdx=Math.min(+S.level,LEVELS.length-1); diagOn=!!+S.diag;
+  puzzle=!!LEVELS[levelIdx].bonus;
+  if(puzzle){ cpuMode=true; cpuColor=2; diagOn=false; } // パズル：あなたは黒、相手は最強の白、斜めなし
 }
 const isCpu=()=>cpuMode&&G.turn===cpuColor;
 function movesNow(){
@@ -474,13 +489,17 @@ function tutNext(){
 }
 function endTutorial(){ tutStep=-1; tutTarget=-1; document.body.classList.remove('intut'); }
 function renderMenu(){
-  document.querySelector('.lvseg').innerHTML=LEVELS.map((l,i)=>`<button data-v="${i}">${l.n}×${l.n}${l.bonus?'<small>おまけ</small>':''}</button>`).join('');
+  document.querySelector('.lvseg').innerHTML=LEVELS.map((l,i)=>`<button data-v="${i}">${l.n}×${l.n}${l.bonus?'<small>パズル</small>':''}</button>`).join('');
   document.querySelectorAll('.seg').forEach(g=>g.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(S[g.dataset.k])===b.dataset.v)));
-  document.querySelectorAll('.cpuonly').forEach(e=>e.style.display=S.opp==='cpu'?'':'none');
+  document.querySelectorAll('.cpuonly').forEach(e=>e.style.display=S.opp==='cpu'&&!puzzle?'':'none');
+  document.querySelectorAll('.notpuz').forEach(e=>e.style.display=puzzle?'none':'');
+  $('puzNote').style.display=puzzle?'':'none';
+  $('start').textContent=puzzle?'▶ パズルに挑戦':'▶ スタート';
 }
 function cfgText(){
   const L=LEVELS[levelIdx];
-  return `${L.bonus?'おまけ ':''}${L.n}×${L.n}・斜め${diagOn?'あり':'なし'}・`+(cpuMode?`CPU${['よわい','ふつう','つよい'][S.cpuLv]}（あなたは${cpuColor===2?'黒':'白'}）`:'2人で');
+  if(puzzle) return '2×2パズル：黒で、負けない白に勝て';
+  return `${L.n}×${L.n}・斜め${diagOn?'あり':'なし'}・`+(cpuMode?`CPU${['よわい','ふつう','つよい'][S.cpuLv]}（あなたは${cpuColor===2?'黒':'白'}）`:'2人で');
 }
 function showMenu(){ endTutorial(); inMenu=true; document.body.classList.add('inmenu'); $('end').classList.remove('on'); applyS(); renderMenu(); newGame(); }
 function startPlay(){
@@ -489,7 +508,8 @@ function startPlay(){
   if(isCpu()) setTimeout(cpuMove,CFG.CPUの考える時間+300);
 }
 function newGame(){
-  gameId++; const L=LEVELS[levelIdx]; E=createEngine(L.n,L.start,koOn,diagOn); $('diagRule').style.display=diagOn?'':'none'; G=E.newGame(); history=[]; lastMove=-1; busy=false; hoverId=-1; hoverFlips=[];
+  gameId++; hintSet=new Set(); hintsUsed=0; puzLost=false; $('hint2').style.display=puzzle?'':'none';
+  const L=LEVELS[levelIdx]; E=createEngine(L.n,L.start,koOn,diagOn); $('diagRule').style.display=diagOn?'':'none'; G=E.newGame(); history=[]; lastMove=-1; busy=false; hoverId=-1; hoverFlips=[];
   $('end').classList.remove('on'); build(); sync(); updateViewFace(); $('cfg').textContent=cfgText();
 }
 
@@ -508,6 +528,7 @@ function sfx(type){
 async function doMove(id){
   if(busy||G.over||inMenu) return;
   if(tutStep>=0&&id!==tutTarget) return;
+  hintSet=new Set();
   const me=G.turn;
   if(!E.flipsFor(G,id,me).length) return;
   if(!(cpuMode&&me===cpuColor)) history.push({g:snap(G),last:lastMove});
@@ -536,6 +557,7 @@ async function doMove(id){
   busy=false; sync();
   if(tutStep>=0){ tutNext(); return; }
   if(G.over) return showEnd();
+  if(puzzle&&me===1&&!G.over&&!puzLost&&solveVal(E,G,puzMemo)<=0){ puzLost=true; toast('この手で勝ち筋がなくなりました…「待った」でやり直せます'); }
   if(G.passes===1){ sfx('pass'); toast(`${G.turn===1?'白':'黒'}はパス（置ける場所がありません）`); }
   if(isCpu()) setTimeout(cpuMove,CFG.CPUの考える時間);
 }
@@ -551,8 +573,10 @@ async function lockFx(list){
 }
 async function cpuMove(){
   if(inMenu||G.over||!isCpu()||busy) return;
-  const m=cpuChoose(E,G,+S.cpuLv,CFG.CPUのロック好き);
-  if(m<0) return;
+  let m;
+  if(puzzle){ let bv=1e9; for(const k of E.legalMoves(G)){ const h=snap(G); E.play(h,k); const v=solveVal(E,h,puzMemo)+Math.random()*0.1; if(v<bv){bv=v;m=k;} } }
+  else m=cpuChoose(E,G,+S.cpuLv,CFG.CPUのロック好き);
+  if(m===undefined||m<0) return;
   // 見えない面に打つときは、先に立方体を回して打つ場所を見せる
   const nW=O[m].n.clone().applyQuaternion(root.quaternion);
   if(CFG.CPUの手を見せる && nW.z<CFG.見えている面の目安){
@@ -566,6 +590,7 @@ async function cpuMove(){
 function showEnd(){
   const [b,w]=E.count(G);
   const win=b>w?1:w>b?2:0;
+  if(puzzle){ $('endTitle').textContent=win===1?'パズルクリア！':'残念…もう一度挑戦'; $('endText').textContent=`黒 ${b} − ${w} 白`+(win===1?`（ヒント${hintsUsed?hintsUsed+'回':'なし'}）`:''); $('next').style.display='none'; setTimeout(()=>$('end').classList.add('on'),T(400)); return; }
   $('endTitle').textContent=!win?'引き分け':cpuMode?(win===cpuColor?'CPUの勝ち':'あなたの勝ち！'):(win===1?'黒の勝ち！':'白の勝ち！');
   $('endText').textContent=`黒 ${b} − ${w} 白`;
   const nx=LEVELS.findIndex((l,i)=>i>levelIdx&&!l.bonus); $('next').style.display=nx>0?'':'none';
@@ -573,7 +598,9 @@ function showEnd(){
 }
 function undo(){
   if(busy||!history.length) return;
-  const h=history.pop(); G=h.g; lastMove=h.last; $('end').classList.remove('on'); sync();
+  const h=history.pop(); G=h.g; lastMove=h.last; hintSet=new Set(); $('end').classList.remove('on');
+  if(puzzle) puzLost=solveVal(E,G,puzMemo)<=0;
+  sync();
 }
 function turnTo(q,ms=420){ const from=root.quaternion.clone(); return tween(T(ms),t=>{ const e=1-Math.pow(1-t,3); root.quaternion.slerpQuaternions(from,q,e); updateViewFace(); }); }
 function showLast(){
@@ -624,7 +651,13 @@ addEventListener('keydown',e=>{
   const a={ArrowLeft:[UP,-0.12],ArrowRight:[UP,0.12],ArrowUp:[AX[0],-0.12],ArrowDown:[AX[0],0.12]}[e.key];
   if(a&&!e.target.closest('button')){ e.preventDefault(); root.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(a[0],a[1])); updateViewFace(); }
 });
-$('undo').onclick=undo; $('last').onclick=showLast; $('home').onclick=()=>turnTo(HOME);
+$('undo').onclick=undo;
+$('hint2').onclick=()=>{
+  if(!puzzle||busy||G.over||isCpu()) return;
+  if(puzLost){ toast('もう勝ち筋がありません。「待った」で戻ろう'); return; }
+  hintSet=new Set(E.legalMoves(G).filter(k=>{ const h=snap(G); E.play(h,k); return solveVal(E,h,puzMemo)>0; }));
+  hintsUsed++; sync(); toast(`水色に光る${hintSet.size}か所が、勝てる手です`);
+}; $('last').onclick=showLast; $('home').onclick=()=>turnTo(HOME);
 $('snd').onclick=()=>{ sound=!sound; $('snd').textContent='音 '+(sound?'あり':'なし'); };
 $('next').onclick=()=>{ const nx=LEVELS.findIndex((l,i)=>i>levelIdx&&!l.bonus); if(nx>0){ S.level=nx; startPlay(); } };
 $('again').onclick=startPlay;
