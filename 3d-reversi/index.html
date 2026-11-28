@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>3Dリバーシ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: あたたかい卓上ゲーム。遊びながら覚えられる
+   IDEA: 木の卓に置かれた、フェルト張りの立方体の盤
+   PICTURE: 回せる立方体（主役）と、全面が見える展開図
+   COLOUR and TYPE: 深緑フェルト #0f5a3c・木 #8a5a2b・金 #e8b64a／Zen Maru Gothic
+   LAYOUT: 立方体を大きく左、右に得点・展開図・操作。760px未満は縦に積む */
+:root{color-scheme:light dark;--bg:light-dark(#efe6d6,#17120d);--ink:light-dark(#2a1f14,#f3ead9);--muted:light-dark(#6b5a45,#bfae94);--wood:light-dark(#8a5a2b,#5e3d1d);--panel:light-dark(#fffaf0,#251d15);--line:light-dark(#e2d4bc,#3a2e22);--gold:#e8b64a;--felt:#0f5a3c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'Zen Maru Gothic',system-ui,sans-serif;overflow-x:clip}
+header{max-width:1240px;margin:0 auto;padding:20px max(4vw,14px) 6px;display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px}
+h1{font-size:32px;line-height:1.05;margin:0;font-weight:900;letter-spacing:.02em}
+header p{margin:0;color:var(--muted);font-size:14px}
+.game{max-width:1240px;margin:0 auto;padding:10px max(4vw,14px) 36px;display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;align-items:start}
+.stage{position:relative;height:clamp(340px,74vh,780px);border-radius:24px;border:10px solid var(--wood);background:radial-gradient(circle at 50% 38%,#2f805a 0%,#145538 45%,#0a2e1f 100%);box-shadow:0 18px 40px -18px rgba(40,20,0,.55),inset 0 0 0 2px rgba(255,255,255,.06);overflow:hidden;touch-action:none;cursor:grab}
+.stage.drag{cursor:grabbing}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hint{position:absolute;left:14px;top:12px;color:#e9f3ea;font-size:13px;background:rgba(0,0,0,.28);padding:5px 10px;border-radius:999px;pointer-events:none}
+.toast{position:absolute;left:50%;bottom:18px;transform:translate(-50%,20px);opacity:0;background:#fffaf0;color:#2a1f14;font-weight:700;padding:10px 18px;border-radius:999px;box-shadow:0 8px 20px rgba(0,0,0,.3);transition:.25s;pointer-events:none;white-space:nowrap}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.end{position:absolute;inset:0;display:none;place-items:center;background:rgba(5,25,16,.55);backdrop-filter:blur(2px)}
+.end.on{display:grid}
+.end>div{background:#fffaf0;color:#2a1f14;border-radius:20px;padding:24px 28px;text-align:center;box-shadow:0 20px 40px rgba(0,0,0,.35);max-width:90%}
+.end b{display:block;font-size:30px;line-height:1.1;margin-bottom:6px}
+.end p{margin:0 0 14px;color:#6b5a45}
+aside{display:grid;gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px 16px}
+.card h2{font-size:13px;margin:0 0 8px;color:var(--muted);font-weight:700}
+.score{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pl{border-radius:14px;padding:10px 12px;border:2px solid transparent;transition:.2s}
+.pl.turn{border-color:var(--gold);box-shadow:0 0 0 4px rgba(232,182,74,.22)}
+.pl .who{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px}
+.pl .dot{width:18px;height:18px;border-radius:50%;flex:none}
+.pl.b .dot{background:#1b1b1b;box-shadow:inset 0 -3px 0 #000}
+.pl.w .dot{background:#f5f3ec;box-shadow:inset 0 -3px 0 #cfc8b8;border:1px solid #bbb}
+.pl .n{font-size:40px;font-weight:900;line-height:1;margin-top:4px;font-variant-numeric:tabular-nums}
+.pl .lk{font-size:13px;color:var(--muted)}
+#status{margin:10px 0 0;font-weight:700;min-height:1.5em}
+.net svg{width:100%;height:auto;display:block}
+.net rect.c{cursor:pointer}
+.net .face{fill:none;stroke:transparent;stroke-width:.12}
+.net .face.view{stroke:var(--gold)}
+.net small{display:block;color:var(--muted);font-size:13px;margin-top:6px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+button{font:inherit;font-weight:700;font-size:15px;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button:hover:not(:disabled){border-color:var(--gold)}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button.on{background:var(--felt);color:#fff;border-color:var(--felt)}
+button:disabled{opacity:.45;cursor:not-allowed}
+.end button{background:#0f5a3c;color:#fff;border:0}
+.lv button{flex:1 1 30%;padding:0 6px;font-size:14px;line-height:1.15}
+.lv button span{display:block;font-size:12px;font-weight:500}
+details{font-size:15px}
+summary{cursor:pointer;font-weight:700;min-height:28px}
+details ul{margin:8px 0 0;padding-left:1.2em}
+details li{margin:3px 0}
+@media(max-width:760px){.game{grid-template-columns:minmax(0,1fr)}.stage{height:min(92vw,560px)}h1{font-size:28px}}
+@media(prefers-reduced-motion:reduce){.toast,.pl{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>3Dリバーシ</h1>
+  <p>立方体の表面で遊ぶリバーシ。列はぐるっと一周つながっています。</p>
+</header>
+<main class="game">
+  <div class="stage" id="stage">
+    <div class="hint" id="hint">ドラッグで回す ／ 金の点に置ける</div>
+    <div class="toast" id="toast"></div>
+    <div class="end" id="end"><div><b id="endTitle"></b><p id="endText"></p><div class="row" style="justify-content:center"><button id="again">もう一度</button><button id="next">次のレベル</button></div></div></div>
+  </div>
+  <aside>
+    <section class="card">
+      <div class="score">
+        <div class="pl b" id="plB"><div class="who"><span class="dot"></span>黒（先手）</div><div class="n" id="nB">2</div><div class="lk" id="lkB">ロック 0</div></div>
+        <div class="pl w" id="plW"><div class="who"><span class="dot"></span><span id="wName">白</span></div><div class="n" id="nW">2</div><div class="lk" id="lkW">ロック 0</div></div>
+      </div>
+      <p id="status" aria-live="polite"></p>
+    </section>
+    <section class="card net">
+      <h2>展開図（ここからも置けます）</h2>
+      <svg id="net" role="img" aria-label="立方体の展開図"></svg>
+      <small>金の枠＝いま正面に見えている面</small>
+    </section>
+    <section class="card">
+      <h2>レベル</h2>
+      <div class="row lv" id="lv"></div>
+    </section>
+    <section class="card">
+      <h2>操作</h2>
+      <div class="row">
+        <button id="m2" class="on">2人で遊ぶ</button>
+        <button id="mc">CPUと対戦</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button id="undo">待った</button>
+        <button id="last">最後の手へ</button>
+        <button id="home">正面へ</button>
+        <button id="snd">音 あり</button>
+      </div>
+    </section>
+    <section class="card">
+      <details>
+        <summary>ルール</summary>
+        <ul>
+          <li>相手の石を<b>縦か横</b>にはさむとひっくり返る。斜めはなし。</li>
+          <li>縦横の列は辺をまたいで、立方体を<b>ぐるっと一周</b>している。</li>
+          <li>頂点のまわりの角マス3つを全部自分の色にすると<b>ロック</b>。もうひっくり返らない。</li>
+          <li>相手のロック石は壁。その先まではさめない。</li>
+          <li>置けないときはパス。2人とも置けなくなったら、石が多いほうの勝ち。</li>
+        </ul>
+      </details>
+    </section>
+  </aside>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+// ===================== 調整用の数値（ここを変えると遊び心地が変わります） =====================
+const CFG = {
+  回転の速さ: 0.007,       // ドラッグしたときの回り方
+  置いたときの弾み: 1.45,  // 置いた石が一瞬大きくなる倍率
+  ひっくり返す時間: 230,   // 1枚がひっくり返る時間（ミリ秒）
+  連鎖の間隔: 55,          // 遠くの石ほど遅れて返る（1マスごとのミリ秒）
+  ヒットストップ: 140,     // ロックした瞬間に止まる時間（ミリ秒）
+  ロック時の揺れ: 0.12,    // ロックしたときの画面の揺れの大きさ
+  CPUの考える時間: 550,    // CPUが打つまでの間（ミリ秒）
+  CPUのロック好き: 8,      // 大きいほどCPUがロックを狙う
+};
+// ==============================================================================================
+const LEVELS = [{lv:1,n:2},{lv:2,n:3,soon:true},{lv:3,n:4},{lv:4,n:5,soon:true},{lv:5,n:6}];
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const T = (ms) => reduce ? ms * 0.3 : ms;
+
+// ---------- ルールエンジン ----------
+function createEngine(N){
+  const cells=[], index=new Map(), key=p=>p.join(',');
+  for(let a=0;a<3;a++) for(const s of [1,-1]){
+    const [b,c]=[0,1,2].filter(x=>x!==a);
+    for(let i=-(N-1);i<=N-1;i+=2) for(let j=-(N-1);j<=N-1;j+=2){
+      const p=[0,0,0]; p[a]=s*N; p[b]=i; p[c]=j; index.set(key(p),cells.length); cells.push({p,a,s});
+    }
+  }
+  function step(p,d){
+    const a=p.findIndex(v=>Math.abs(v)===N), b=d.findIndex(v=>v!==0), q=p.slice(); q[b]+=2*d[b]; let nd=d;
+    if(Math.abs(q[b])>N-1){ const sa=Math.sign(p[a]); q[b]=Math.sign(q[b])*N; q[a]=sa*(N-1); nd=[0,0,0]; nd[a]=-sa; }
+    return [q,nd];
+  }
+  const lines=cells.map((c,id)=>{
+    const res=[];
+    for(let b=0;b<3;b++) if(b!==c.a) for(const sg of [1,-1]){
+      let d=[0,0,0]; d[b]=sg; let p=c.p; const seq=[];
+      for(;;){ [p,d]=step(p,d); const k=index.get(key(p)); if(k===id) break; seq.push(k); }
+      res.push(seq);
+    }
+    return res;
+  });
+  const vm=new Map();
+  cells.forEach((c,id)=>{ if(c.p.every(v=>Math.abs(v)>=N-1)){ const k=key(c.p.map(Math.sign)); if(!vm.has(k)) vm.set(k,{sign:c.p.map(Math.sign),ids:[]}); vm.get(k).ids.push(id);} });
+  const vertexList=[...vm.values()];
+  function newGame(){
+    const board=new Array(cells.length).fill(0), locked=new Array(cells.length).fill(false);
+    const put=(x,y,v)=>{ board[index.get(key([x,y,N]))]=v; };
+    put(-1,1,2); put(1,1,1); put(-1,-1,1); put(1,-1,2);
+    return {board,locked,turn:1,passes:0,over:false};
+  }
+  function flipsFor(g,id,me){
+    if(g.board[id]!==0) return [];
+    const opp=3-me, out=[];
+    for(const seq of lines[id]){
+      const tmp=[];
+      for(const k of seq){
+        if(g.board[k]===opp && !g.locked[k]){ tmp.push(k); continue; }
+        if(g.board[k]===me && tmp.length) out.push(...tmp);
+        break;
+      }
+    }
+    return [...new Set(out)];
+  }
+  function legalMoves(g,me=g.turn){ const m=[]; for(let i=0;i<cells.length;i++) if(flipsFor(g,i,me).length) m.push(i); return m; }
+  function updateLocks(g){
+    const nw=[];
+    for(const v of vertexList){ const c=g.board[v.ids[0]]; if(c && v.ids.every(k=>g.board[k]===c) && !v.ids.every(k=>g.locked[k])){ v.ids.forEach(k=>g.locked[k]=true); nw.push(v);} }
+    return nw;
+  }
+  function play(g,id){
+    const f=flipsFor(g,id,g.turn); if(!f.length) return null;
+    g.board[id]=g.turn; f.forEach(k=>g.board[k]=g.turn);
+    const newLocks=updateLocks(g);
+    g.turn=3-g.turn; g.passes=0;
+    if(!legalMoves(g).length){ g.turn=3-g.turn; g.passes=1; if(!legalMoves(g).length) g.over=true; }
+    return {flips:f,newLocks};
+  }
+  const count=g=>[1,2].map(c=>g.board.filter(v=>v===c).length);
+  return {N,cells,lines,vertexList,newGame,flipsFor,legalMoves,play,count};
+}
+const snap=g=>({board:g.board.slice(),locked:g.locked.slice(),turn:g.turn,passes:g.passes,over:g.over});
+
+// ---------- 3D ----------
+const $=id=>document.getElementById(id);
+const stage=$('stage');
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+stage.prepend(renderer.domElement);
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(35,1,0.1,100);
+scene.add(new THREE.HemisphereLight(0xfff3dc,0x1d3a2a,0.85));
+const sun=new THREE.DirectionalLight(0xffffff,0.75); sun.position.set(3,6,7); scene.add(sun);
+const root=new THREE.Group(); scene.add(root);
+const HOME=new THREE.Quaternion().setFromEuler(new THREE.Euler(0.42,-0.62,0));
+root.quaternion.copy(HOME);
+const AX=[new THREE.Vector3(1,0,0),new THREE.Vector3(0,1,0),new THREE.Vector3(0,0,1)];
+const UP=new THREE.Vector3(0,1,0), FWD=new THREE.Vector3(0,0,1);
+const FELT=0x16774c, FELT_HOVER=0x3a9a6a;
+
+let E,G,O=[],gems=[],box,cell,levelIdx=0,history=[],busy=false,lastMove=-1,cpuMode=false,sound=true,hoverId=-1;
+const tweens=[];
+function tween(dur,fn,delay=0){ return new Promise(res=>tweens.push({t0:performance.now()+delay,dur:Math.max(1,dur),fn,res})); }
+
+function build(){
+  while(root.children.length) root.remove(root.children[0]);
+  const N=E.N; cell=4/N;
+  box=new THREE.Mesh(new THREE.BoxGeometry(4,4,4),new THREE.MeshLambertMaterial({color:0x08321f}));
+  root.add(box);
+  const tileG=new THREE.PlaneGeometry(cell*0.9,cell*0.9);
+  const discG=new THREE.CylinderGeometry(cell*0.36,cell*0.36,cell*0.12,40);
+  const markG=new THREE.CircleGeometry(cell*0.1,24);
+  const ringG=new THREE.TorusGeometry(cell*0.3,cell*0.035,10,40);
+  O=E.cells.map((c)=>{
+    const n=AX[c.a].clone().multiplyScalar(c.s);
+    const pos=new THREE.Vector3(...c.p).multiplyScalar(cell/2);
+    const tile=new THREE.Mesh(tileG,new THREE.MeshLambertMaterial({color:FELT,emissive:0x000000}));
+    tile.position.copy(pos).addScaledVector(n,0.006); tile.quaternion.setFromUnitVectors(FWD,n); root.add(tile);
+    const marker=new THREE.Mesh(markG,new THREE.MeshBasicMaterial({color:0xe8b64a,transparent:true,opacity:.9}));
+    marker.position.copy(pos).addScaledVector(n,0.012); marker.quaternion.copy(tile.quaternion); root.add(marker);
+    const pivot=new THREE.Group(); pivot.position.copy(pos); pivot.quaternion.setFromUnitVectors(UP,n); root.add(pivot);
+    const disc=new THREE.Mesh(discG,new THREE.MeshStandardMaterial({color:0x1b1b1b,roughness:.38,metalness:.05}));
+    disc.position.y=cell*0.07; pivot.add(disc);
+    const ring=new THREE.Mesh(ringG,new THREE.MeshStandardMaterial({color:0xe8b64a,emissive:0x5a3c00,roughness:.3,metalness:.6}));
+    ring.rotation.x=Math.PI/2; ring.position.y=cell*0.065; disc.add(ring);
+    return {tile,marker,pivot,disc,ring,n};
+  });
+  const gemG=new THREE.OctahedronGeometry(0.13);
+  gems=E.vertexList.map(v=>{
+    const m=new THREE.Mesh(gemG,new THREE.MeshStandardMaterial({color:0x8d9a90,roughness:.3,metalness:.3,emissive:0x000000}));
+    m.position.set(...v.sign).multiplyScalar(2.07); root.add(m); return m;
+  });
+  buildNet();
+}
+function setDiscColor(id,c){ O[id].disc.material.color.setHex(c===1?0x1b1b1b:0xf5f3ec); }
+function sync(){
+  const moves=(!G.over && !busy && !(cpuMode&&G.turn===2))?new Set(E.legalMoves(G)):new Set();
+  O.forEach((o,i)=>{
+    const v=G.board[i]; o.disc.visible=!!v; if(v) setDiscColor(i,v);
+    o.ring.visible=G.locked[i]; o.marker.visible=moves.has(i);
+    o.disc.rotation.set(0,0,0); o.disc.scale.set(1,1,1); o.disc.position.y=cell*0.07;
+  });
+  E.vertexList.forEach((v,i)=>{ const c=G.locked[v.ids[0]]?G.board[v.ids[0]]:0; gems[i].material.color.setHex(c===1?0x1b1b1b:c===2?0xfaf7ee:0x8d9a90); gems[i].material.emissive.setHex(c?0x6a4a00:0x000000); });
+  renderNet(moves); updateUI();
+}
+
+// ---------- 展開図 ----------
+const FACES=[ // a,s,列,行(下から), (x,y,z)→(u,v)
+  {a:2,s:1,col:1,row:1,uv:p=>[p[0],p[1]]},
+  {a:1,s:1,col:1,row:2,uv:p=>[p[0],-p[2]]},
+  {a:1,s:-1,col:1,row:0,uv:p=>[p[0],p[2]]},
+  {a:0,s:1,col:2,row:1,uv:p=>[-p[2],p[1]]},
+  {a:0,s:-1,col:0,row:1,uv:p=>[p[2],p[1]]},
+  {a:2,s:-1,col:3,row:1,uv:p=>[-p[0],p[1]]},
+];
+const NS='http://www.w3.org/2000/svg';
+let netRects=[],netStones=[],netFaces=[];
+function buildNet(){
+  const N=E.N, svg=$('net'); svg.innerHTML=''; svg.setAttribute('viewBox',`-0.2 -0.2 ${4*N+0.4} ${3*N+0.4}`);
+  netRects=[];netStones=[];
+  netFaces=FACES.map(f=>{ const r=document.createElementNS(NS,'rect'); r.setAttribute('x',f.col*N+0.03); r.setAttribute('y',(2-f.row)*N+0.03); r.setAttribute('width',N-0.06); r.setAttribute('height',N-0.06); r.setAttribute('rx',0.15); r.setAttribute('class','face'); return r; });
+  E.cells.forEach((c,id)=>{
+    const f=FACES.find(f=>f.a===c.a&&f.s===c.s), [u,v]=f.uv(c.p), ui=(u+N-1)/2, vi=(v+N-1)/2;
+    const x=f.col*N+ui, y=(2-f.row)*N+(N-1-vi);
+    const r=document.createElementNS(NS,'rect'); r.setAttribute('x',x+0.06); r.setAttribute('y',y+0.06); r.setAttribute('width',0.88); r.setAttribute('height',0.88); r.setAttribute('rx',0.12); r.setAttribute('class','c'); r.dataset.id=id;
+    const s=document.createElementNS(NS,'circle'); s.setAttribute('cx',x+0.5); s.setAttribute('cy',y+0.5); s.setAttribute('r',0.32); s.style.pointerEvents='none';
+    svg.append(r,s); netRects.push(r); netStones.push(s);
+  });
+  netFaces.forEach(r=>svg.append(r));
+}
+function renderNet(moves){
+  E.cells.forEach((c,id)=>{
+    const r=netRects[id], s=netStones[id], v=G.board[id];
+    r.setAttribute('fill', id===hoverId&&moves.has(id)?'#3a9a6a':'#16774c');
+    s.setAttribute('fill', v===1?'#1b1b1b':v===2?'#f5f3ec':moves.has(id)?'#e8b64a':'none');
+    s.setAttribute('r', v?0.32:0.12);
+    s.setAttribute('stroke', G.locked[id]?'#e8b64a':id===lastMove?'#ff5a5a':v===2?'#b9b2a2':'none');
+    s.setAttribute('stroke-width', G.locked[id]||id===lastMove?0.12:0.04);
+  });
+}
+function updateViewFace(){
+  const inv=root.quaternion.clone().invert(), toCam=FWD.clone().applyQuaternion(inv);
+  let best=0,bd=-9; FACES.forEach((f,i)=>{ const d=toCam.getComponent(f.a)*f.s; if(d>bd){bd=d;best=i;} });
+  netFaces.forEach((r,i)=>r.classList.toggle('view',i===best));
+}
+
+// ---------- UI ----------
+function updateUI(){
+  const [b,w]=E.count(G);
+  $('nB').textContent=b; $('nW').textContent=w;
+  const lk=c=>E.vertexList.filter(v=>G.locked[v.ids[0]]&&G.board[v.ids[0]]===c).length;
+  $('lkB').textContent='ロック '+lk(1); $('lkW').textContent='ロック '+lk(2);
+  $('plB').classList.toggle('turn',!G.over&&G.turn===1); $('plW').classList.toggle('turn',!G.over&&G.turn===2);
+  $('wName').textContent=cpuMode?'白（CPU）':'白';
+  $('status').textContent=G.over?'ゲーム終了':(G.turn===1?'黒':'白')+'の番です'+(cpuMode&&G.turn===2?'（考え中…）':'');
+  $('undo').disabled=!history.length||busy;
+  $('last').disabled=lastMove<0;
+}
+function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('on'); clearTimeout(toast.h); toast.h=setTimeout(()=>t.classList.remove('on'),1600); }
+function buildLevels(){
+  $('lv').innerHTML=LEVELS.map((l,i)=>`<button data-i="${i}" ${l.soon?'disabled':''} class="${i===levelIdx?'on':''}">Lv${l.lv}<span>${l.soon?'準備中':l.n+'×'+l.n}</span></button>`).join('');
+}
+function newGame(){
+  E=createEngine(LEVELS[levelIdx].n); G=E.newGame(); history=[]; lastMove=-1; busy=false; hoverId=-1;
+  $('end').classList.remove('on'); build(); buildLevels(); sync(); updateViewFace();
+}
+
+// ---------- 効果音 ----------
+let ac=null;
+function sfx(type){
+  if(!sound) return;
+  try{
+    ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+    const notes={put:[[520,.07,'triangle',.25]],flip:[[880,.03,'square',.05]],lock:[[660,.12,'triangle',.22],[880,.12,'triangle',.18],[1320,.25,'triangle',.15]],pass:[[300,.15,'sine',.2]]}[type];
+    notes.forEach(([f,d,w,g],i)=>{ const o=ac.createOscillator(),v=ac.createGain(),t=ac.currentTime+i*0.07; o.type=w; o.frequency.value=f; v.gain.setValueAtTime(g,t); v.gain.exponentialRampToValueAtTime(0.001,t+d); o.connect(v).connect(ac.destination); o.start(t); o.stop(t+d+0.02); });
+  }catch(e){}
+}
+
+// ---------- 手を打つ ----------
+async function doMove(id){
+  if(busy||G.over) return;
+  const me=G.turn;
+  if(!E.flipsFor(G,id,me).length) return;
+  if(!(cpuMode&&me===2)) history.push({g:snap(G),last:lastMove});
+  busy=true; setHover(-1);
+  const r=E.play(G,id); lastMove=id;
+  O.forEach(o=>o.marker.visible=false);
+  // 置いた石：上から落ちて弾む
+  const o=O[id]; setDiscColor(id,me); o.disc.visible=true; o.ring.visible=false;
+  sfx('put');
+  const pop=tween(T(170),t=>{ const k=CFG.置いたときの弾み; const s=k+(1-k)*t; o.disc.scale.set(s,1,s); o.disc.position.y=cell*(0.07+0.5*(1-t)*(1-t)); });
+  flash(id);
+  // ひっくり返る石：置いた場所から近い順に連鎖
+  const dist=new Map();
+  E.lines[id].forEach(seq=>seq.forEach((k,i)=>{ if(r.flips.includes(k)&&(!dist.has(k)||dist.get(k)>i)) dist.set(k,i); }));
+  const jobs=r.flips.map(k=>{
+    const d=T(60+dist.get(k)*CFG.連鎖の間隔), oo=O[k]; let swapped=false;
+    return tween(T(CFG.ひっくり返す時間),t=>{
+      oo.disc.rotation.x=t*Math.PI; oo.disc.position.y=cell*(0.07+0.45*Math.sin(t*Math.PI));
+      if(t>=0.5&&!swapped){ swapped=true; setDiscColor(k,me); sfx('flip'); flash(k); }
+    },d);
+  });
+  await Promise.all([pop,...jobs]);
+  if(r.newLocks.length) await lockFx(r.newLocks);
+  busy=false; sync();
+  if(G.over) return showEnd();
+  if(G.passes===1){ sfx('pass'); toast(`${G.turn===1?'白':'黒'}はパス（置ける場所がありません）`); }
+  if(cpuMode&&G.turn===2) setTimeout(cpuMove,CFG.CPUの考える時間);
+}
+function flash(id){ const m=O[id].tile.material; tween(T(420),t=>{ const k=1-t; m.emissive.setRGB(0.55*k,0.4*k,0.05*k); }); }
+async function lockFx(list){
+  sfx('lock');
+  list.forEach(v=>v.ids.forEach(k=>{ O[k].ring.visible=true; }));
+  await tween(CFG.ヒットストップ,()=>{}); // ヒットストップ：一瞬止める
+  const base=root.position.clone();
+  await tween(T(320),t=>{ const a=CFG.ロック時の揺れ*(1-t); root.position.set(base.x+(Math.random()-.5)*a,base.y+(Math.random()-.5)*a,base.z); list.forEach(v=>v.ids.forEach(k=>{ const s=1+0.35*Math.sin(t*Math.PI); O[k].ring.scale.set(s,s,s); })); });
+  root.position.copy(base);
+  toast(`${G.board[list[0].ids[0]]===1?'黒':'白'}が頂点をロック！`);
+}
+function cpuMove(){
+  if(G.over||G.turn!==2||!cpuMode) return;
+  let best=-1,bs=-1e9;
+  for(const m of E.legalMoves(G)){
+    const g=snap(G), r=E.play(g,m);
+    const sc=r.flips.length+r.newLocks.length*CFG.CPUのロック好き-(g.turn===1?E.legalMoves(g).length*0.3:0)+Math.random()*0.6;
+    if(sc>bs){bs=sc;best=m;}
+  }
+  if(best>=0) doMove(best);
+}
+function showEnd(){
+  const [b,w]=E.count(G);
+  $('endTitle').textContent=b>w?'黒の勝ち！':w>b?(cpuMode?'CPUの勝ち':'白の勝ち！'):'引き分け';
+  $('endText').textContent=`黒 ${b} − ${w} 白`;
+  const nx=LEVELS.findIndex((l,i)=>i>levelIdx&&!l.soon); $('next').style.display=nx>0?'':'none';
+  setTimeout(()=>$('end').classList.add('on'),T(400));
+}
+function undo(){
+  if(busy||!history.length) return;
+  const h=history.pop(); G=h.g; lastMove=h.last; $('end').classList.remove('on'); sync();
+}
+function turnTo(q){ const from=root.quaternion.clone(); tween(T(420),t=>{ const e=1-Math.pow(1-t,3); root.quaternion.slerpQuaternions(from,q,e); updateViewFace(); }); }
+function showLast(){
+  if(lastMove<0) return;
+  const n=O[lastMove].n, target=new THREE.Vector3(0.35,0.4,1).normalize();
+  turnTo(new THREE.Quaternion().setFromUnitVectors(n,target));
+}
+function setHover(id){
+  if(hoverId>=0 && O[hoverId]) O[hoverId].tile.material.color.setHex(FELT);
+  hoverId=id;
+  const ok=id>=0&&!busy&&!G.over&&!(cpuMode&&G.turn===2)&&E.flipsFor(G,id,G.turn).length;
+  if(ok) O[id].tile.material.color.setHex(FELT_HOVER); else hoverId=-1;
+  renderNet(new Set((!busy&&!G.over&&!(cpuMode&&G.turn===2))?E.legalMoves(G):[]));
+}
+
+// ---------- 入力 ----------
+const ray=new THREE.Raycaster(), ptr=new THREE.Vector2();
+function pick(ev){
+  const r=renderer.domElement.getBoundingClientRect();
+  ptr.set(((ev.clientX-r.left)/r.width)*2-1,-((ev.clientY-r.top)/r.height)*2+1);
+  ray.setFromCamera(ptr,camera);
+  const hit=ray.intersectObjects([box,...O.map(o=>o.tile)],false)[0];
+  return hit?O.findIndex(o=>o.tile===hit.object):-1;
+}
+let down=null;
+stage.addEventListener('pointerdown',e=>{ if(e.target.closest('.end')) return; down={x:e.clientX,y:e.clientY,px:e.clientX,py:e.clientY,drag:false}; stage.setPointerCapture(e.pointerId); });
+stage.addEventListener('pointermove',e=>{
+  if(!down){ if(e.pointerType==='mouse') setHover(pick(e)); return; }
+  const dx=e.clientX-down.px, dy=e.clientY-down.py;
+  if(!down.drag && Math.hypot(e.clientX-down.x,e.clientY-down.y)>6){ down.drag=true; stage.classList.add('drag'); $('hint').style.opacity=0; setHover(-1); }
+  if(down.drag){
+    root.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(UP,dx*CFG.回転の速さ)).premultiply(new THREE.Quaternion().setFromAxisAngle(AX[0],dy*CFG.回転の速さ));
+    updateViewFace();
+  }
+  down.px=e.clientX; down.py=e.clientY;
+});
+stage.addEventListener('pointerup',e=>{
+  if(down&&!down.drag&&!e.target.closest('.end')){ const id=pick(e); if(id>=0) doMove(id); }
+  down=null; stage.classList.remove('drag');
+});
+stage.addEventListener('pointercancel',()=>{ down=null; stage.classList.remove('drag'); });
+stage.addEventListener('pointerleave',()=>{ if(!down) setHover(-1); });
+$('net').addEventListener('click',e=>{ const id=e.target.dataset&&e.target.dataset.id; if(id!==undefined) doMove(+id); });
+$('net').addEventListener('mouseover',e=>{ const id=e.target.dataset&&e.target.dataset.id; setHover(id!==undefined?+id:-1); });
+$('net').addEventListener('mouseleave',()=>setHover(-1));
+addEventListener('keydown',e=>{
+  const a={ArrowLeft:[UP,-0.12],ArrowRight:[UP,0.12],ArrowUp:[AX[0],-0.12],ArrowDown:[AX[0],0.12]}[e.key];
+  if(a&&!e.target.closest('button')){ e.preventDefault(); root.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(a[0],a[1])); updateViewFace(); }
+});
+$('lv').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b||b.disabled) return; levelIdx=+b.dataset.i; newGame(); });
+$('m2').onclick=()=>{ cpuMode=false; $('m2').classList.add('on'); $('mc').classList.remove('on'); newGame(); };
+$('mc').onclick=()=>{ cpuMode=true; $('mc').classList.add('on'); $('m2').classList.remove('on'); newGame(); };
+$('undo').onclick=undo; $('last').onclick=showLast; $('home').onclick=()=>turnTo(HOME);
+$('snd').onclick=()=>{ sound=!sound; $('snd').textContent='音 '+(sound?'あり':'なし'); };
+$('again').onclick=newGame;
+$('next').onclick=()=>{ const nx=LEVELS.findIndex((l,i)=>i>levelIdx&&!l.soon); if(nx>0){ levelIdx=nx; newGame(); } };
+
+// ---------- 描画ループ ----------
+const ro=new ResizeObserver(()=>{ const w=stage.clientWidth,h=stage.clientHeight; renderer.setSize(w,h,false); camera.aspect=w/h; camera.position.set(0,0,12.2/Math.min(1,camera.aspect)); camera.updateProjectionMatrix(); });
+ro.observe(stage);
+function loop(now){
+  for(let i=tweens.length-1;i>=0;i--){ const tw=tweens[i]; if(now<tw.t0) continue; const t=Math.min(1,(now-tw.t0)/tw.dur); tw.fn(t); if(t>=1){ tweens.splice(i,1); tw.res(); } }
+  const pulse=0.75+0.25*Math.sin(now/260); O.forEach(o=>{ if(o.marker.visible) o.marker.material.opacity=pulse; });
+  renderer.render(scene,camera); requestAnimationFrame(loop);
+}
+newGame(); requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
