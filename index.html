@@ -3,7 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>3Dリバーシ</title>
+<title>ぐるりバーシ</title>
+<link rel="artifact-thumbnail" href="thumb.png">
+<meta name="description" content="立方体の表面で遊ぶリバーシ。列はぐるっと一周、角を3つそろえるとカドカギ。CPU対戦・2人対戦・パズル。">
+<meta property="og:type" content="website">
+<meta property="og:title" content="ぐるりバーシ｜立方体で遊ぶリバーシ">
+<meta property="og:description" content="ぐるっと返して、カドにカギ。ブラウザですぐ遊べます（CPU対戦・2人対戦・パズル）。">
+<meta property="og:url" content="https://chirige00-hub.github.io/3d-reversi/">
+<meta property="og:image" content="https://chirige00-hub.github.io/3d-reversi/thumb.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
 <style>
@@ -104,7 +114,7 @@ details li{margin:3px 0}
 </head>
 <body>
 <header>
-  <h1>3Dリバーシ</h1>
+  <h1>ぐるりバーシ</h1>
   <p>立方体の表面で遊ぶリバーシ。列はぐるっと一周つながっています。</p>
 </header>
 <main class="game">
@@ -128,15 +138,15 @@ details li{margin:3px 0}
       <ol class="how">
         <li>相手の石を、縦か横ではさむとひっくり返る</li>
         <li>列は辺をまたいで、立方体をぐるっと一周</li>
-        <li>頂点のまわりの角3つをそろえると<b>ロック</b>（もう返らない）</li>
+        <li>頂点のまわりの角3つを自分の色でそろえると<b>カドカギ</b>（もう返らない）</li>
       </ol>
     </section>
   </aside>
   <aside class="play" id="play">
     <section class="card">
       <div class="score">
-        <div class="pl b" id="plB"><div class="who"><span class="dot"></span><span id="bName">黒</span></div><div class="n" id="nB">2</div><div class="lk" id="lkB">ロック 0</div></div>
-        <div class="pl w" id="plW"><div class="who"><span class="dot"></span><span id="wName">白</span></div><div class="n" id="nW">2</div><div class="lk" id="lkW">ロック 0</div></div>
+        <div class="pl b" id="plB"><div class="who"><span class="dot"></span><span id="bName">黒</span></div><div class="n" id="nB">2</div><div class="lk" id="lkB">カドカギ 0</div></div>
+        <div class="pl w" id="plW"><div class="who"><span class="dot"></span><span id="wName">白</span></div><div class="n" id="nW">2</div><div class="lk" id="lkW">カドカギ 0</div></div>
       </div>
       <p id="status" aria-live="polite"></p>
       <p id="cfg" class="cfg"></p>
@@ -163,8 +173,8 @@ details li{margin:3px 0}
         <ul>
           <li>相手の石を<b>縦か横</b>にはさむとひっくり返る。</li>
           <li>縦横の列は辺をまたいで、立方体を<b>ぐるっと一周</b>している。</li>
-          <li>頂点のまわりの角マス3つを全部自分の色にすると<b>ロック</b>。もうひっくり返らない。</li>
-          <li>相手のロック石は壁。その先まではさめない。</li>
+          <li>頂点のまわりの角マス3つを全部自分の色にすると<b>カドカギ</b>がかかる。もうひっくり返らない（金の輪）。</li>
+          <li>相手のカドカギの石は壁。その先まではさめない。</li>
           <li id="diagRule" style="display:none">上級ルール：斜めでもはさめる。斜めの列も辺をまたいで続き、頂点にぶつかると行き止まり。</li>
           <li>置けないときはパス。2人とも置けなくなったら、石が多いほうの勝ち。</li>
         </ul>
@@ -182,10 +192,10 @@ const CFG = {
   置いたときの弾み: 1.45,  // 置いた石が一瞬大きくなる倍率
   ひっくり返す時間: 230,   // 1枚がひっくり返る時間（ミリ秒）
   連鎖の間隔: 55,          // 遠くの石ほど遅れて返る（1マスごとのミリ秒）
-  ヒットストップ: 140,     // ロックした瞬間に止まる時間（ミリ秒）
-  ロック時の揺れ: 0.12,    // ロックしたときの画面の揺れの大きさ
+  ヒットストップ: 140,     // カドカギがかかった瞬間に止まる時間（ミリ秒）
+  カドカギ時の揺れ: 0.12,  // カドカギがかかったときの画面の揺れの大きさ
   CPUの考える時間: 550,    // CPUが打つまでの間（ミリ秒）
-  CPUのロック好き: 8,      // 大きいほどCPUがロックを狙う
+  CPUのカドカギ好き: 8,    // 大きいほどCPUがカドカギを狙う
   CPUの手を見せる: true,   // CPUが見えない面に打つとき、立方体を自動で回して見せる
   見えている面の目安: 0.3, // 小さいほど、斜めに見える面でも「見えている」とみなす（0〜1）
 };
@@ -438,7 +448,7 @@ function updateUI(){
   const [b,w]=E.count(G);
   $('nB').textContent=b; $('nW').textContent=w;
   const lk=c=>E.vertexList.filter(v=>G.locked[v.ids[0]]&&G.board[v.ids[0]]===c).length;
-  $('lkB').textContent='ロック '+lk(1); $('lkW').textContent='ロック '+lk(2);
+  $('lkB').textContent='カドカギ '+lk(1); $('lkW').textContent='カドカギ '+lk(2);
   $('plB').classList.toggle('turn',!G.over&&G.turn===1); $('plW').classList.toggle('turn',!G.over&&G.turn===2);
   if(puzzle){ $('bName').textContent='黒（あなた）'; $('wName').textContent='白（最強）'; } else {
   $('bName').textContent=cpuMode?(cpuColor===1?'黒（CPU）':'黒（あなた）'):'黒（先手）'; $('wName').textContent=cpuMode?(cpuColor===2?'白（CPU）':'白（あなた）'):'白'; }
@@ -466,7 +476,7 @@ function movesNow(){
 const TUT=[
   {msg:'白を黒ではさむと、ひっくり返ります。光っているマスに置いてみよう',set:[[-2,0,3,1],[0,0,3,2]],t:[2,0,3],done:'はさむと返る！'},
   {msg:'列は辺をまたいで、となりの面へ続いています。右の面の光るマスに置いてみよう',set:[[-2,0,3,1],[0,0,3,2],[2,0,3,2]],t:[3,0,2],done:'辺をまたいで、正面の白が返った！'},
-  {msg:'頂点のまわりの角3つを自分の色でそろえると「ロック」。光るマスに置いて、右上の頂点をそろえよう',set:[[2,2,3,1],[2,3,2,1],[3,2,0,2],[3,2,-2,1]],t:[3,2,2],done:'ロック！ 金の輪の石はもう返らない'},
+  {msg:'頂点のまわりの角3つを自分の色でそろえると「カドカギ」がかかります。光るマスに置いて、右上の角にカギをかけよう',set:[[2,2,3,1],[2,3,2,1],[3,2,0,2],[3,2,-2,1]],t:[3,2,2],done:'カドカギ！ 金の輪の石はもう返らない'},
 ];
 let tutStep=-1,tutTarget=-1;
 function startTutorial(){ inMenu=false; document.body.classList.remove('inmenu'); document.body.classList.add('intut'); cpuMode=false; levelIdx=0; diagOn=false; newGame(); loadTut(0); }
@@ -567,15 +577,15 @@ async function lockFx(list){
   list.forEach(v=>v.ids.forEach(k=>{ O[k].ring.visible=true; }));
   await tween(CFG.ヒットストップ,()=>{}); // ヒットストップ：一瞬止める
   const base=root.position.clone();
-  await tween(T(320),t=>{ const a=CFG.ロック時の揺れ*(1-t); root.position.set(base.x+(Math.random()-.5)*a,base.y+(Math.random()-.5)*a,base.z); list.forEach(v=>v.ids.forEach(k=>{ const s=1+0.35*Math.sin(t*Math.PI); O[k].ring.scale.set(s,s,s); })); });
+  await tween(T(320),t=>{ const a=CFG.カドカギ時の揺れ*(1-t); root.position.set(base.x+(Math.random()-.5)*a,base.y+(Math.random()-.5)*a,base.z); list.forEach(v=>v.ids.forEach(k=>{ const s=1+0.35*Math.sin(t*Math.PI); O[k].ring.scale.set(s,s,s); })); });
   root.position.copy(base);
-  toast(`${G.board[list[0].ids[0]]===1?'黒':'白'}が頂点をロック！`);
+  toast(`${G.board[list[0].ids[0]]===1?'黒':'白'}のカドカギ！`);
 }
 async function cpuMove(){
   if(inMenu||G.over||!isCpu()||busy) return;
   let m;
   if(puzzle){ let bv=1e9; for(const k of E.legalMoves(G)){ const h=snap(G); E.play(h,k); const v=solveVal(E,h,puzMemo)+Math.random()*0.1; if(v<bv){bv=v;m=k;} } }
-  else m=cpuChoose(E,G,+S.cpuLv,CFG.CPUのロック好き);
+  else m=cpuChoose(E,G,+S.cpuLv,CFG.CPUのカドカギ好き);
   if(m===undefined||m<0) return;
   // 見えない面に打つときは、先に立方体を回して打つ場所を見せる
   const nW=O[m].n.clone().applyQuaternion(root.quaternion);
