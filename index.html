@@ -95,11 +95,6 @@ details li{margin:3px 0}
       <div class="row lv" id="lv"></div>
     </section>
     <section class="card">
-      <h2>テスト設定</h2>
-      <div class="row"><button id="ko" class="on">返し返し禁止 ON</button></div>
-      <small style="display:block;color:var(--muted);font-size:13px;margin-top:6px">水色の輪＝返されたばかりで、次の1手は返せない石。切り替えると最初からになります。</small>
-    </section>
-    <section class="card">
       <h2>操作</h2>
       <div class="row">
         <button id="m2" class="on">2人で遊ぶ</button>
@@ -120,7 +115,6 @@ details li{margin:3px 0}
           <li>縦横の列は辺をまたいで、立方体を<b>ぐるっと一周</b>している。</li>
           <li>頂点のまわりの角マス3つを全部自分の色にすると<b>ロック</b>。もうひっくり返らない。</li>
           <li>相手のロック石は壁。その先まではさめない。</li>
-          <li id="koRule">返されたばかりの石（水色の輪）は、次の1手のあいだロックと同じ。すぐには返し返せない。</li>
           <li>置けないときはパス。2人とも置けなくなったら、石が多いほうの勝ち。</li>
         </ul>
       </details>
@@ -234,7 +228,7 @@ const AX=[new THREE.Vector3(1,0,0),new THREE.Vector3(0,1,0),new THREE.Vector3(0,
 const UP=new THREE.Vector3(0,1,0), FWD=new THREE.Vector3(0,0,1);
 const FELT=0x16774c, FELT_HOVER=0x3a9a6a;
 
-let E,G,O=[],gems=[],box,cell,levelIdx=0,history=[],busy=false,lastMove=-1,cpuMode=false,sound=true,hoverId=-1,koOn=true;
+let E,G,O=[],gems=[],box,cell,levelIdx=0,history=[],busy=false,lastMove=-1,cpuMode=false,sound=true,hoverId=-1,koOn=false; // 返し返し禁止（不採用。trueにすると試せる）
 const tweens=[];
 function tween(dur,fn,delay=0){ return new Promise(res=>tweens.push({t0:performance.now()+delay,dur:Math.max(1,dur),fn,res})); }
 
@@ -472,7 +466,6 @@ $('undo').onclick=undo; $('last').onclick=showLast; $('home').onclick=()=>turnTo
 $('snd').onclick=()=>{ sound=!sound; $('snd').textContent='音 '+(sound?'あり':'なし'); };
 $('again').onclick=newGame;
 $('next').onclick=()=>{ const nx=LEVELS.findIndex((l,i)=>i>levelIdx&&!l.bonus); if(nx>0){ levelIdx=nx; newGame(); } };
-$('ko').onclick=()=>{ koOn=!koOn; $('ko').textContent='返し返し禁止 '+(koOn?'ON':'OFF'); $('ko').classList.toggle('on',koOn); $('koRule').style.display=koOn?'':'none'; newGame(); toast('返し返し禁止を'+(koOn?'ON':'OFF')+'にして最初から'); };
 
 // ---------- 描画ループ ----------
 const ro=new ResizeObserver(()=>{ const w=stage.clientWidth,h=stage.clientHeight; renderer.setSize(w,h,false); camera.aspect=w/h; camera.position.set(0,0,12.2/Math.min(1,camera.aspect)); camera.updateProjectionMatrix(); });
