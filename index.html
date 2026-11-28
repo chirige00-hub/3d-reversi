@@ -626,7 +626,7 @@ function progress(){ if(!G) return 0; let f=0; for(const v of G.board) if(v) f++
 function bgmStart(){ if(!sound&&false) return; try{ audio(); }catch(e){ return; } if(BGM.on) return; BGM.on=true; BGM.next=ac.currentTime+0.15; BGM.step=0; BGM.timer=setInterval(bgmTick,25); }
 function bgmStop(){ BGM.on=false; clearInterval(BGM.timer); }
 function bgmTick(){
-  if(!BGM.on||!ac) return; const p=progress(), late=p>0.9, st=60/(late?128:100)/4;
+  if(!BGM.on||!ac) return; const p=progress(), late=p>0.9, st=60/100/4; // テンポは一定（終盤は鼓動だけ足す）
   while(BGM.next<ac.currentTime+0.12){ bgmStep(BGM.step,BGM.next,p,late); BGM.next+=st; BGM.step++; }
 }
 function bgmStep(s,t,p,late){
@@ -677,7 +677,7 @@ function vertexWorld(v){ return root.localToWorld(new THREE.Vector3(...v.sign).m
 function fxKadokagi(list){
   sfxFx('thunder'); sfxFx('lockclank'); screenFlash(list.length>1?0.85:0.65,list.length>1?420:300);
   list.forEach((v,i)=>setTimeout(()=>bolt(vertexWorld(v)),i*140));
-  if(list.length>=2) bigText('ダブルカドカギ！');
+  bigText(list.length>=3?'トリプルカドカギ！':list.length===2?'ダブルカドカギ！':'カドカギ！');
 }
 function fxFire(order){ // 返った順に、列に沿って炎が走る
   sfxFx('whoosh');
